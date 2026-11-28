@@ -27,7 +27,7 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="words.js?v=4"></script>
-<script src="core.js?v=4"></script>
+<script src="core.js?v=5"></script>
 <script>
 (function () {
   "use strict";
@@ -195,8 +195,8 @@
     const c = S.cfg, maxNo = A.WORDS[A.WORDS.length - 1].no;
     const next = Object.assign({}, c, { end: Math.min(c.end + (c.expandStep || 50), maxNo), updatedAt: new Date().toISOString() });
     S.msg.exp = { t: "muted", m: "広げています…" }; render();
-    try { await S.repo.saveConfig(next, "管理者が範囲を広げた（No." + next.start + "〜" + next.end + "）"); S.cfg = next; S.msg.exp = { t: "ok", m: "No." + next.start + "〜" + next.end + " に広げました。" }; }
-    catch (e) { S.msg.exp = { t: "err", m: A.errorText(e) }; }
+    try { await S.repo.saveConfig(next, "管理者が範囲を広げた（No." + next.start + "〜" + next.end + "）", c.updatedAt); S.cfg = next; S.msg.exp = { t: "ok", m: "No." + next.start + "〜" + next.end + " に広げました。" }; }
+    catch (e) { S.msg.exp = { t: "err", m: A.errorText(e) }; if (e.stale) return reload(); }
     render();
   }
   async function saveConfig() {
@@ -211,8 +211,8 @@
     const next = Object.assign({}, S.cfg, { start, end, newCount: nc, reviewCount: rc, hint: document.getElementById("cfg-hint").value,
       autoExpand: false, expandStep: step, updatedAt: new Date().toISOString() });
     S.msg.cfg = { t: "muted", m: "保存しています…" }; render();
-    try { await S.repo.saveConfig(next, "管理者が設定を変更（No." + start + "〜" + end + "）"); S.cfg = next; S.msg.cfg = { t: "ok", m: "保存しました（No." + start + "〜" + end + "）" }; }
-    catch (e) { S.msg.cfg = { t: "err", m: A.errorText(e) }; }
+    try { await S.repo.saveConfig(next, "管理者が設定を変更（No." + start + "〜" + end + "）", c.updatedAt); S.cfg = next; S.msg.cfg = { t: "ok", m: "保存しました（No." + start + "〜" + end + "）" }; }
+    catch (e) { S.msg.cfg = { t: "err", m: A.errorText(e) }; if (e.stale) return reload(); }
     render();
   }
 
@@ -278,6 +278,8 @@
   readHash();
   render();
   reload();
+  // ほかのタブや端末で変わった設定・新しい記録を、画面に戻ったときに読み込み直す
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.repo && !S.loading) reload(); });
 })();
 </script>
 </body>

@@ -142,9 +142,14 @@
     async function list(path) { const r = await call("GET", path); return Array.isArray(r.data) ? r.data : []; }
     return {
       async getConfig() { return readJson("config.json"); },
-      async saveConfig(cfg, message) {
+      // expectedUpdatedAt を渡すと、読み込んだあとにほかの画面で設定が変わっていたら保存しない（古い画面での上書きを防ぐ）
+      async saveConfig(cfg, message, expectedUpdatedAt) {
         for (let attempt = 0; attempt < 2; attempt++) {
           const cur = await readJson("config.json");
+          if (expectedUpdatedAt !== undefined && cur.json && cur.json.updatedAt !== expectedUpdatedAt) {
+            const err = new Error("ほかの画面や端末で設定が変わっていました。最新の設定を読み込み直したので、確かめてからもう一度保存してください。");
+            err.stale = true; throw err;
+          }
           try { return await writeJson("config.json", cfg, cur.sha, message || "設定を変更"); }
           catch (e) { if (e.status !== 409 && e.status !== 422) throw e; }
         }
