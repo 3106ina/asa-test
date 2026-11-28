@@ -20,7 +20,7 @@ window.SETTINGS = {
   newCount: 7,
   reviewCount: 3,
   hint: "first-len",
-  autoExpand: true,
+  autoExpand: false,
   expandStep: 50
 };
 

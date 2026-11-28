@@ -24,8 +24,8 @@
   <main id="main"><div class="card"><p class="muted">読み込んでいます…</p></div></main>
   <footer class="foot" id="foot"></footer>
 </div>
-<script src="words.js?v=2"></script>
-<script src="core.js?v=3"></script>
+<script src="words.js?v=4"></script>
+<script src="core.js?v=4"></script>
 <script>
 (function () {
   "use strict";
@@ -126,11 +126,10 @@
   }
 
   function startSession(kind) {
+    // 範囲は管理者が決める（自動では広げない）。管理者が広げた直後の最初のテストでお知らせを出す
     let expanded = null;
-    if (kind === "daily") {
-      const x = A.expandCheck(cfg(), results());
-      if (x.ready) { expanded = { from: cfg().end, to: x.newEnd }; cfg().end = x.newEnd; cfg().updatedAt = new Date().toISOString(); S.store.cfgDirty = true; persist(); }
-    }
+    if (kind === "daily" && S.store.seenEnd && cfg().end > S.store.seenEnd) expanded = { from: S.store.seenEnd, to: cfg().end };
+    S.store.seenEnd = cfg().end; S.store.cfgDirty = false; persist();
     const today = A.todayStr();
     const n = results().filter(r => r.d === today).length;
     const items = A.pickQuestions(cfg(), results(), today + ":" + kind + ":" + n);

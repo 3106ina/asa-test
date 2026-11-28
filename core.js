@@ -107,7 +107,8 @@
     const allAsked = inRange.every(w => st.get(w.no));
     const ratio = inRange.filter(w => mastered(st.get(w.no))).length / inRange.length;
     const maxNo = WORDS.length ? WORDS[WORDS.length - 1].no : 0;
-    const ready = c.autoExpand !== false && allAsked && ratio >= 0.8;
+    // 「広げどき」の判定（範囲は管理者が広げる。ここでは知らせるだけ）
+    const ready = allAsked && ratio >= 0.8;
     return { ready: ready && maxNo > c.end, blocked: ready && maxNo <= c.end, ratio, newEnd: Math.min(c.end + (c.expandStep || 50), maxNo) };
   }
 
