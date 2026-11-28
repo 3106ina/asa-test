@@ -128,7 +128,8 @@ textarea { width: 100%; min-height: 120px; font-family: var(--font-en), monospac
 <script>
 (function () {
   "use strict";
-  const KEY = "asa-eitango-v1";
+  // 単語リストが変わると番号の意味が変わるので、リストごとに記録を分ける
+  const KEY = "asa-eitango-v1" + (window.LIST_ID ? ":" + window.LIST_ID : "");
   const BASE = Object.assign({ version: 0, start: 1, end: 100, newCount: 7, reviewCount: 3, hint: "first-len", autoExpand: true, expandStep: 50 }, window.SETTINGS || {});
   const WORDS = (Array.isArray(window.WORDS) ? window.WORDS : [])
     .filter(w => w && Number.isFinite(Number(w.no)) && w.en)
@@ -468,8 +469,9 @@ textarea { width: 100%; min-height: 120px; font-family: var(--font-en), monospac
         h("p", { class: "muted", text: "端末を変えたときや記録が消えたときに、前にコピーした記録を貼り付けて戻します。今の記録と合わせて保存します。" }),
         h("textarea", { id: "import-text", "aria-label": "戻す記録" }),
         h("div", { class: "row" }, h("button", { onclick: importData }, "記録を戻す")),
-        S.msg.imp ? h("span", { class: "status " + S.msg.imp.t, text: S.msg.imp.m }) : null)
-    ];
+        S.msg.imp ? h("span", { class: "status " + S.msg.imp.t, text: S.msg.imp.m }) : null),
+      window.SOURCE ? h("p", { class: "muted", text: String(window.SOURCE) }) : null
+    ].filter(Boolean);
   }
   function buildExport() {
     return "朝の英単語テスト 記録\n" + JSON.stringify({ app: "asa-eitango", v: 1, exportedAt: new Date().toISOString(), cfg: S.store.cfg, results: S.store.results });
