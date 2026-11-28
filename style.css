@@ -100,3 +100,19 @@ textarea { width: 100%; min-height: 120px; font-family: var(--font-en), monospac
 .qr { background: #fff; padding: 12px; border-radius: 10px; align-self: flex-start; }
 .qr img, .qr canvas { display: block; width: 220px; height: 220px; }
 .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.tbl th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 4px; }
+.tbl.rp td.d { white-space: nowrap; }
+.tbl.rp td.s { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tbl.rp td.m { font-family: var(--font-en); font-size: 14px; color: var(--ng); }
+.tbl.rp td.okc { color: var(--ok); white-space: nowrap; }
+.tbl.rp td.muted { white-space: nowrap; }
+.mini { display: inline-block; width: 60px; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; vertical-align: middle; }
+.mini i { display: block; height: 100%; background: var(--ok); }
+@media (max-width: 420px) { nav.tabs a { padding: 6px 9px; font-size: 13px; } .tbl.rp .b { display: none; } }
+@media print {
+  :root { --bg: #fff; --paper: #fff; --ink: #000; }
+  body { background: #fff; }
+  nav.tabs, .foot, .noprint { display: none !important; }
+  .card { break-inside: avoid; border-color: #ccc; }
+  .mini, .mini i, .dots i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

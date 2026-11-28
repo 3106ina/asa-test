@@ -9,7 +9,7 @@
 <title>朝テスト 管理</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="wrap">
@@ -18,6 +18,7 @@
     <nav class="tabs" id="tabs" hidden>
       <a href="#summary" data-v="summary">概要</a>
       <a href="#history" data-v="history">記録</a>
+      <a href="#report" data-v="report">レポート</a>
       <a href="#settings" data-v="settings">設定</a>
       <a href="#devices" data-v="devices">QR</a>
     </nav>
@@ -33,7 +34,7 @@
   "use strict";
   const A = window.Asa, h = A.h;
   const TOKEN_KEY = "asa-eitango-admin-key";
-  const S = { token: null, repo: null, cfg: null, results: [], loaded: false, loading: false, error: null, view: "summary", msg: {} };
+  const S = { rp: "30", rpPractice: false, token: null, repo: null, cfg: null, results: [], loaded: false, loading: false, error: null, view: "summary", msg: {} };
   // 管理者用 QR コード（#k=合鍵）から開いたときは、その合鍵を使う。アドレス欄からは合鍵を消しておく
   (function readKey() {
     const m = /(?:^#|&)k=([^&]+)/.exec(location.hash || "");
@@ -42,7 +43,7 @@
     if (S.token) S.repo = A.makeRepo(S.token);
   })();
 
-  function readHash() { const v = (location.hash || "").slice(1); S.view = ["summary", "history", "settings", "devices"].includes(v) ? v : "summary"; }
+  function readHash() { const v = (location.hash || "").slice(1); S.view = ["summary", "history", "report", "settings", "devices"].includes(v) ? v : "summary"; }
   window.addEventListener("hashchange", () => { readHash(); render(); });
 
   async function reload() {
@@ -65,7 +66,7 @@
     if (!S.repo) v = viewConnect();
     else if (!S.loaded) v = [h("div", { class: "card" }, S.error ? h("p", { class: "status err", text: S.error }) : h("p", { class: "muted", text: "記録を読み込んでいます…" }),
       S.error ? h("div", { class: "row" }, h("button", { onclick: reload }, "もう一度読み込む"), h("button", { class: "danger", onclick: forget }, "合鍵を入れ直す")) : null)];
-    else v = { summary: viewSummary, history: viewHistory, settings: viewSettings, devices: viewDevices }[S.view]();
+    else v = { summary: viewSummary, history: viewHistory, report: viewReport, settings: viewSettings, devices: viewDevices }[S.view]();
     document.getElementById("main").replaceChildren(...v.filter(Boolean));
     const foot = document.getElementById("foot");
     foot.replaceChildren(...[
@@ -161,6 +162,85 @@
           h("div", null, h("span", { class: "en", text: w.en }), " ", h("span", { class: "no", text: "No." + it[0] }), h("div", { class: "muted", text: w.ja }),
             !it[1] ? h("div", null, it[2] ? h("span", { class: "yours", text: it[2] }) : h("span", { class: "muted", text: "（未回答）" })) : null)); }))))) :
         h("p", { class: "muted", text: "まだ記録がありません。iPad でテストを受けると、ここに届きます。" }))];
+  }
+
+  // ---------- レポート（各テストの正解数・苦手な単語） ----------
+  const RP = { "7": "直近1週間", "30": "直近1か月", "all": "全期間" };
+  function reportData() {
+    const today = A.todayStr();
+    const tests = S.results.filter(r => (S.rpPractice || r.k === "daily") && (S.rp === "all" || A.daysBetween(r.d, today) < Number(S.rp)))
+      .sort((a, b) => String(a.f).localeCompare(String(b.f)));
+    const per = new Map();
+    for (const r of tests) for (const it of r.i || []) {
+      const p = per.get(it[0]) || { no: it[0], asked: 0, wrong: 0, last: "" };
+      p.asked++; if (!it[1]) { p.wrong++; p.last = it[2] || ""; }
+      per.set(it[0], p);
+    }
+    const st = A.buildStats(S.results);
+    const weak = [...per.values()].filter(p => p.wrong > 0).map(p => Object.assign(p, { w: A.byNo.get(p.no) || { en: "?", ja: "" }, m: A.mastered(st.get(p.no)) }))
+      .sort((a, b) => (b.wrong - a.wrong) || (b.wrong / b.asked - a.wrong / a.asked) || (a.no - b.no));
+    const q = tests.reduce((t, r) => t + r.t, 0), ok = tests.reduce((t, r) => t + r.s, 0);
+    return { tests, weak, q, ok, perfect: tests.filter(r => r.s === r.t).length,
+      avg: tests.length ? (tests.reduce((t, r) => t + r.s / r.t * 10, 0) / tests.length).toFixed(1) : "—" };
+  }
+  const missed = r => (r.i || []).filter(it => !it[1]).map(it => (A.byNo.get(it[0]) || { en: "?" }).en);
+  function viewReport() {
+    const x = reportData();
+    const span = x.tests.length ? A.jaDate(x.tests[0].d) + " 〜 " + A.jaDate(x.tests[x.tests.length - 1].d) : "";
+    const pick = k => h("button", { class: S.rp === k ? "primary" : "", onclick: () => { S.rp = k; render(); } }, RP[k]);
+    return [
+      h("div", { class: "card noprint" },
+        h("div", { class: "row" }, pick("7"), pick("30"), pick("all")),
+        h("label", { class: "row muted" }, h("input", { type: "checkbox", checked: S.rpPractice, onchange: e => { S.rpPractice = e.target.checked; render(); } }), "練習（2回目以降）も含める"),
+        h("div", { class: "row" },
+          h("button", { onclick: () => window.print(), disabled: !x.tests.length }, "印刷・PDF にする"),
+          h("button", { onclick: () => saveCsv(x), disabled: !x.tests.length }, "CSV で保存（Excel 用）")),
+        S.msg.csv ? h("span", { class: "status " + S.msg.csv.t, text: S.msg.csv.m }) : null),
+      h("div", { class: "card" },
+        h("div", { class: "row spread" }, h("h2", { text: "朝テスト レポート（" + RP[S.rp] + "）" }), h("span", { class: "muted", text: span })),
+        x.tests.length ? h("div", { class: "tiles" },
+          h("div", { class: "tile" }, h("span", { class: "label", text: "受けた回数" }), h("b", { text: x.tests.length }), h("span", { class: "muted", text: "回" })),
+          h("div", { class: "tile" }, h("span", { class: "label", text: "平均" }), h("b", { text: x.avg }), h("span", { class: "muted", text: "/ 10点" })),
+          h("div", { class: "tile" }, h("span", { class: "label", text: "満点" }), h("b", { text: x.perfect }), h("span", { class: "muted", text: "回" }))) :
+          h("p", { class: "muted", text: "この期間のテストはありません。" }),
+        x.tests.length ? h("p", { class: "muted", text: "正答率 " + Math.round(x.ok / x.q * 100) + "%（" + x.q + "問中 " + x.ok + "問正解）・今の範囲 No." + S.cfg.start + "〜" + S.cfg.end }) : null),
+      x.tests.length ? h("div", { class: "card" },
+        h("h2", { text: "各テストの正解数" }),
+        h("div", { style: "overflow-x:auto" }, h("table", { class: "tbl rp" },
+          h("thead", null, h("tr", null, h("th", { text: "日付" }), h("th", { text: "正解" }), h("th", { class: "b", text: "" }), h("th", { text: "間違えた単語" }))),
+          h("tbody", null, x.tests.slice().reverse().map(r => {
+            const miss = missed(r);
+            return h("tr", null,
+              h("td", { class: "d" }, A.jaDate(r.d), r.k === "practice" ? h("span", { class: "muted", text: "（練習）" }) : null),
+              h("td", { class: "s", text: r.s + " / " + r.t }),
+              h("td", { class: "b" }, h("span", { class: "mini" }, h("i", { style: "width:" + (r.s / r.t * 100) + "%" }))),
+              h("td", { class: "m", text: miss.length ? miss.join(", ") : "全問正解" }));
+          }))))) : null,
+      x.tests.length ? h("div", { class: "card" },
+        h("div", { class: "row spread" }, h("h2", { text: "苦手な単語" }), h("span", { class: "muted", text: x.weak.length + "語" })),
+        h("p", { class: "muted", text: "この期間に間違えた単語を、間違えた回数の多い順に並べています。「間違い」は 間違えた回数 / 出た回数 です。" }),
+        x.weak.length ? h("div", { style: "overflow-x:auto" }, h("table", { class: "tbl rp" },
+          h("thead", null, h("tr", null, h("th", { text: "No." }), h("th", { text: "単語・意味" }), h("th", { text: "間違い" }), h("th", { text: "最後の答え" }), h("th", { text: "今" }))),
+          h("tbody", null, x.weak.map(p => h("tr", null,
+            h("td", { class: "n" }, h("span", { class: "no", text: p.no })),
+            h("td", null, h("div", { class: "en", text: p.w.en }), h("div", { class: "muted", text: p.w.ja })),
+            h("td", { class: "c", text: p.wrong + " / " + p.asked }),
+            h("td", null, p.last ? h("span", { class: "yours", text: p.last }) : h("span", { class: "muted", text: "（未回答）" })),
+            h("td", { class: p.m ? "okc" : "muted", text: p.m ? "覚えた" : "練習中" })))))) :
+          h("p", { class: "muted", text: "この期間は全部正解でした。" })) : null
+    ];
+  }
+  function saveCsv(x) {
+    const q = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    const lines = [["日付", "時刻", "種類", "正解数", "問題数", "間違えた単語"].map(q).join(",")];
+    for (const r of x.tests) lines.push([r.d, new Date(r.f).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }), r.k === "practice" ? "練習" : "朝テスト", r.s, r.t, missed(r).join(" / ")].map(q).join(","));
+    lines.push("", ["No.", "単語", "意味", "間違えた回数", "出た回数", "最後の答え", "今の状態"].map(q).join(","));
+    for (const p of x.weak) lines.push([p.no, p.w.en, p.w.ja, p.wrong, p.asked, p.last, p.m ? "覚えた" : "練習中"].map(q).join(","));
+    const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "朝テスト_レポート_" + A.todayStr() + ".csv";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    S.msg.csv = { t: "ok", m: "保存しました。" }; render();
   }
 
   // ---------- 設定 ----------
