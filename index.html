@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="朝テスト">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>朝の英単語テスト</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root {
+  --bg: #eef3f7; --paper: #ffffff; --ink: #17263a; --muted: #5b6b80; --line: #d3dde7;
+  --accent: #1d5fb8; --accent-ink: #ffffff; --sun: #f2a23a; --sun-soft: #fdf0dc;
+  --ok: #1f8a5b; --ok-soft: #e1f3ea; --ng: #c8452f; --ng-soft: #fbe6e1;
+  --font-ja: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+  --font-en: "Lexend", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1722; --paper: #172231; --ink: #e6edf5; --muted: #9aabbf; --line: #2a3a4f;
+    --accent: #6aa6f2; --accent-ink: #0b1420; --sun: #f2b257; --sun-soft: #3a2c17;
+    --ok: #55c68f; --ok-soft: #15352a; --ng: #f07b66; --ng-soft: #3d1f1a; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-ja); font-size: 16px; line-height: 1.6; -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+.wrap { max-width: 640px; margin: 0 auto; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 20px; }
+main { display: flex; flex-direction: column; gap: 20px; }
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand { display: flex; flex-direction: column; }
+.brand .date { font-size: 13px; color: var(--muted); letter-spacing: .04em; }
+.brand h1 { margin: 0; font-size: 22px; font-weight: 700; }
+nav.tabs { display: flex; gap: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
+nav.tabs a { text-decoration: none; color: var(--muted); font-size: 14px; padding: 6px 14px; border-radius: 999px; font-weight: 500; }
+nav.tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card h2 { margin: 0; font-size: 17px; }
+.label { font-size: 12px; color: var(--muted); letter-spacing: .08em; font-weight: 500; }
+.muted { color: var(--muted); font-size: 14px; }
+p { margin: 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--sun-soft); color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; align-self: flex-start; }
+.no { font-family: var(--font-en); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+button { font-family: inherit; font-size: 16px; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 10px 18px; font-weight: 500; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+button.danger { color: var(--ng); }
+button.big { font-size: 20px; padding: 16px 24px; width: 100%; }
+button:disabled { opacity: .5; cursor: default; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.row > * { min-width: 0; }
+.spread { justify-content: space-between; }
+.mix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mix div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.mix b { font-family: var(--font-en); font-size: 26px; font-variant-numeric: tabular-nums; display: block; line-height: 1.2; }
+.progress { display: flex; gap: 6px; }
+.progress span { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.progress span.done { background: var(--accent); }
+.progress span.now { background: var(--sun); }
+.q { padding: 28px 22px; gap: 18px; }
+.q .meaning { font-size: clamp(26px, 6vw, 34px); font-weight: 700; line-height: 1.35; }
+.q .tag { font-size: 12px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); }
+.hint { font-family: var(--font-en); font-size: 22px; letter-spacing: .12em; color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
+.answer { font-family: var(--font-en); font-size: 28px; padding: 12px 14px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
+.answer:focus { border-color: var(--accent); outline: none; }
+.score { display: flex; align-items: baseline; gap: 8px; font-family: var(--font-en); }
+.score b { font-size: 56px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.score span { font-size: 22px; color: var(--muted); }
+.items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.items li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.items li:first-child { border-top: 0; }
+.mark { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+.mark.ok { background: var(--ok-soft); color: var(--ok); }
+.mark.ng { background: var(--ng-soft); color: var(--ng); }
+.en { font-family: var(--font-en); font-weight: 500; font-size: 18px; overflow-wrap: anywhere; }
+.yours { font-family: var(--font-en); color: var(--ng); text-decoration: line-through; overflow-wrap: anywhere; }
+.status { font-size: 14px; }
+.status.err { color: var(--ng); }
+.status.ok { color: var(--ok); }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tile { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--paper); }
+.tile b { display: block; font-family: var(--font-en); font-size: 26px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--line); }
+.bar i { display: block; height: 100%; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; background: var(--c); vertical-align: -1px; }
+details.hist { border-top: 1px solid var(--line); padding: 10px 0; }
+details.hist summary { cursor: pointer; display: flex; justify-content: space-between; gap: 10px; align-items: center; list-style: none; }
+details.hist summary::-webkit-details-marker { display: none; }
+.dots { display: flex; gap: 3px; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ng); }
+.dots i.ok { background: var(--ok); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
+.tbl td { padding: 7px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+.tbl td.n { width: 56px; }
+.tbl td.c { text-align: right; white-space: nowrap; color: var(--ng); font-variant-numeric: tabular-nums; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field input, .field select, textarea { font-family: inherit; font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.field input[type=number] { width: 110px; font-family: var(--font-en); }
+textarea { width: 100%; min-height: 120px; font-family: var(--font-en), monospace; font-size: 13px; line-height: 1.4; }
+.parent-note { font-size: 13px; color: var(--muted); border-left: 3px solid var(--sun); padding-left: 10px; }
+@media (max-width: 420px) { .tiles { grid-template-columns: 1fr 1fr; } .score b { font-size: 48px; } }
+@media (prefers-reduced-motion: no-preference) { .q { animation: rise .25s ease-out; } @keyframes rise { from { transform: translateY(6px); opacity: .6; } to { transform: none; opacity: 1; } } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="date" id="today-label"></span><h1>朝の英単語テスト</h1></div>
+    <nav class="tabs" id="tabs">
+      <a href="#test" data-v="test">テスト</a>
+      <a href="#log" data-v="log">記録</a>
+      <a href="#setup" data-v="setup">設定</a>
+    </nav>
+  </header>
+  <main id="main"><div class="card"><p class="muted">読み込んでいます…</p></div></main>
+</div>
+<script src="words.js"></script>
+<script>
+(function () {
+  "use strict";
+  const KEY = "asa-eitango-v1";
+  const BASE = Object.assign({ version: 0, start: 1, end: 100, newCount: 7, reviewCount: 3, hint: "first-len", autoExpand: true, expandStep: 50 }, window.SETTINGS || {});
+  const WORDS = (Array.isArray(window.WORDS) ? window.WORDS : [])
+    .filter(w => w && Number.isFinite(Number(w.no)) && w.en)
+    .map(w => ({ no: Number(w.no), en: String(w.en), ja: String(w.ja || "") }))
+    .sort((a, b) => a.no - b.no);
+  const S = { view: "test", session: null, msg: {}, store: null, storageOk: true };
+
+  // ---------- storage (this device only) ----------
+  function load() {
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { S.storageOk = false; }
+    if (!st || typeof st !== "object") st = {};
+    if (!Array.isArray(st.results)) st.results = [];
+    if (!st.cfg || (BASE.version || 0) > (st.cfgVersion || 0)) { st.cfg = Object.assign({}, BASE); delete st.cfg.version; st.cfgVersion = BASE.version || 0; }
+    S.store = st;
+  }
+  function persist() {
+    try { localStorage.setItem(KEY, JSON.stringify(S.store)); return true; } catch (e) { S.storageOk = false; return false; }
+  }
+  const cfg = () => S.store.cfg;
+
+  // ---------- helpers ----------
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === "class") e.className = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else if (k === "text") e.textContent = v;
+      else e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids.flat()) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+    return e;
+  }
+  const pad = (n, w) => String(n).padStart(w, "0");
+  function todayStr(d) { d = d || new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1, 2) + "-" + pad(d.getDate(), 2); }
+  function jaDate(s) { const [y, m, d] = s.split("-").map(Number); const dt = new Date(y, m - 1, d); return m + "月" + d + "日（" + "日月火水木金土"[dt.getDay()] + "）"; }
+  function daysBetween(a, b) { const p = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 86400000); }
+  function rng(seedStr) { let h1 = 1779033703 ^ seedStr.length; for (let i = 0; i < seedStr.length; i++) { h1 = Math.imul(h1 ^ seedStr.charCodeAt(i), 3432918353); h1 = (h1 << 13) | (h1 >>> 19); } let a = h1 >>> 0; return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function shuffle(arr, r) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  const byNo = new Map(WORDS.map(w => [w.no, w]));
+
+  // ---------- answers ----------
+  function norm(s) { return String(s || "").toLowerCase().replace(/[’‘`]/g, "'").replace(/[〜～]/g, "~").replace(/\s+/g, " ").replace(/[.。]+$/, "").trim(); }
+  function accepted(en) {
+    const out = new Set();
+    for (const alt of String(en).split("/")) { out.add(norm(alt.replace(/\([^)]*\)/g, " "))); out.add(norm(alt.replace(/[()]/g, ""))); }
+    out.delete(""); return out;
+  }
+  function mainForm(en) { return norm(String(en).split("/")[0].replace(/\([^)]*\)/g, " ")); }
+  function hintText(en, mode) {
+    const w = mainForm(en);
+    if (mode === "none" || !w) return "";
+    const letters = w.replace(/[^a-z]/g, "").length;
+    if (mode === "first") return w[0] + " …";
+    let first = true;
+    const shown = w.split(" ").map(word => word.split("").map(ch => { if (/[a-z]/.test(ch)) { const t = first ? ch : "_"; first = false; return t; } return ch; }).join(" ")).join("   ");
+    return shown + "（" + letters + "文字）";
+  }
+
+  // ---------- learning state ----------
+  // results are stored compactly: {d: date, k: "daily"|"practice", f: finishedAt, s: score, t: total, i: [[no, ok(1/0), answer, type]]}
+  function buildStats() {
+    const m = new Map();
+    const rs = S.store.results.slice().sort((a, b) => String(a.f).localeCompare(String(b.f)));
+    for (const r of rs) for (const it of (r.i || [])) {
+      const no = it[0], ok = !!it[1];
+      let s = m.get(no);
+      if (!s) { s = { asked: 0, wrong: 0, streak: 0, last: null, lastOk: false, everWrong: false }; m.set(no, s); }
+      s.asked++;
+      if (ok) s.streak++; else { s.wrong++; s.streak = 0; s.everWrong = true; }
+      s.last = r.d; s.lastOk = ok;
+    }
+    return m;
+  }
+  function mastered(s) { return !!s && (s.streak >= 3 || (!s.everWrong && s.streak >= 2)); }
+  function interval(s) { if (!s.lastOk) return 1; if (!s.everWrong) return 7; return [1, 3, 7, 14][Math.min(s.streak, 3)]; }
+  function isDue(s, today) { return !!s && !mastered(s) && s.last && daysBetween(s.last, today) >= interval(s); }
+
+  function pickQuestions(seed) {
+    const c = cfg(), today = todayStr(), st = buildStats(), r = rng(seed);
+    const limit = c.newCount + c.reviewCount;
+    const taken = new Set(), picked = [];
+    const take = (w, type) => { if (picked.length >= limit || taken.has(w.no)) return; taken.add(w.no); picked.push({ no: w.no, en: w.en, ja: w.ja, type }); };
+    const inRange = WORDS.filter(w => w.no >= c.start && w.no <= c.end);
+    const before = WORDS.filter(w => w.no < c.start);
+    const fresh = inRange.filter(w => !st.get(w.no));
+    const learning = inRange.filter(w => { const s = st.get(w.no); return s && !mastered(s); })
+      .sort((a, b) => { const x = st.get(a.no), y = st.get(b.no); return (x.lastOk - y.lastOk) || (x.streak - y.streak) || String(x.last).localeCompare(String(y.last)) || (a.no - b.no); });
+    let n = 0;
+    for (const w of fresh) { if (n >= c.newCount) break; take(w, "range"); n++; }
+    for (const w of learning) { if (n >= c.newCount) break; if (!taken.has(w.no)) { take(w, "range"); n++; } }
+    const due = WORDS.filter(w => !taken.has(w.no) && isDue(st.get(w.no), today))
+      .sort((a, b) => { const x = st.get(a.no), y = st.get(b.no); return (x.lastOk - y.lastOk) || (y.wrong - x.wrong) || String(x.last).localeCompare(String(y.last)); });
+    for (const w of due) take(w, "review");
+    for (const w of learning) take(w, "review");
+    const asked = WORDS.filter(w => st.get(w.no) && !taken.has(w.no) && w.no <= c.end).sort((a, b) => String(st.get(a.no).last).localeCompare(String(st.get(b.no).last)));
+    for (const w of asked) take(w, "review");
+    for (const w of shuffle(before.filter(w => !st.get(w.no)), r)) take(w, "review");
+    for (const w of fresh) take(w, "range");
+    for (const w of shuffle(inRange, r)) take(w, "range");
+    if (!picked.length) for (const w of shuffle(WORDS, r)) take(w, "review");
+    return shuffle(picked, r);
+  }
+
+  function expandCheck() {
+    const c = cfg(), st = buildStats();
+    const inRange = WORDS.filter(w => w.no >= c.start && w.no <= c.end);
+    if (!inRange.length) return { ready: false, blocked: false, ratio: 0 };
+    const allAsked = inRange.every(w => st.get(w.no));
+    const ratio = inRange.filter(w => mastered(st.get(w.no))).length / inRange.length;
+    const maxNo = WORDS.length ? WORDS[WORDS.length - 1].no : 0;
+    const ready = c.autoExpand !== false && allAsked && ratio >= 0.8;
+    return { ready: ready && maxNo > c.end, blocked: ready && maxNo <= c.end, ratio, newEnd: Math.min(c.end + (c.expandStep || 50), maxNo) };
+  }
+
+  // ---------- render ----------
+  function render() {
+    document.getElementById("today-label").textContent = jaDate(todayStr()) + " の朝";
+    const inTest = S.session && !S.session.done;
+    const tabs = document.getElementById("tabs");
+    tabs.hidden = !!inTest;
+    for (const a of tabs.querySelectorAll("a")) { if (a.dataset.v === S.view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+    document.getElementById("main").replaceChildren(...view());
+    const inp = document.getElementById("answer");
+    if (inp) { inp.focus(); const L = inp.value.length; try { inp.setSelectionRange(L, L); } catch (e) {} }
+  }
+  function readHash() { const v = (location.hash || "").slice(1); S.view = ["test", "log", "setup"].includes(v) ? v : "test"; }
+  window.addEventListener("hashchange", () => { if (S.session && !S.session.done) { history.replaceState(null, "", "#test"); return; } readHash(); render(); });
+
+  function warn() {
+    return S.storageOk ? null : h("div", { class: "card" }, h("p", { class: "status err", text: "この端末に記録を保存できません。プライベートブラウズをやめるか、ホーム画面のアイコンから開いてください。" }));
+  }
+  function view() {
+    let v;
+    if (S.view === "log") v = viewLog();
+    else if (S.view === "setup") v = viewSetup();
+    else if (S.session && !S.session.done) v = viewQuestion();
+    else if (S.session && S.session.done) v = viewResult();
+    else v = viewStart();
+    return [warn(), ...v].filter(Boolean);
+  }
+
+  // ---------- start ----------
+  function viewStart() {
+    const c = cfg(), today = todayStr();
+    if (!WORDS.length) return [h("div", { class: "card" },
+      h("h2", { text: "まだ単語が入っていません" }),
+      h("p", { class: "muted", text: "単語データ（words.js）が入ると、ここにテストが表示されます。" }))];
+    const daily = S.store.results.find(r => r.d === today && r.k === "daily");
+    if (daily) return [h("div", { class: "card" },
+      h("span", { class: "label", text: "今日のテストは終わりました" }),
+      h("div", { class: "score" }, h("b", { text: daily.s }), h("span", { text: "/ " + daily.t })),
+      h("p", { class: "muted", text: daily.s === daily.t ? "全問正解！この調子でいきましょう。" : "間違えた単語は、数日のうちにもう一度出てきます。" }),
+      h("div", { class: "row" }, h("button", { onclick: () => startSession("practice") }, "もう一度練習する"), h("a", { href: "#log" }, "記録を見る")))];
+    const inRange = WORDS.filter(w => w.no >= c.start && w.no <= c.end).length;
+    return [h("div", { class: "card" },
+      h("div", { class: "row spread" }, h("span", { class: "label", text: "今日の " + (c.newCount + c.reviewCount) + "問" }), h("span", { class: "chip", text: "今の範囲 No." + c.start + "〜" + c.end })),
+      h("p", { text: "日本語の意味を見て、英語のつづりを入力しよう。" }),
+      h("div", { class: "mix" },
+        h("div", null, h("b", { text: c.newCount }), h("span", { class: "muted", text: "今の範囲から" })),
+        h("div", null, h("b", { text: c.reviewCount }), h("span", { class: "muted", text: "復習（前に間違えた単語）" }))),
+      inRange === 0 ? h("p", { class: "status err", text: "今の範囲の単語がまだ入っていません。今回は入っている単語から出題します。" }) : null,
+      h("button", { class: "primary big", onclick: () => startSession("daily") }, "スタート"))];
+  }
+
+  function startSession(kind) {
+    let expanded = null;
+    if (kind === "daily") {
+      const x = expandCheck();
+      if (x.ready) { expanded = { from: cfg().end, to: x.newEnd }; cfg().end = x.newEnd; persist(); }
+    }
+    const today = todayStr();
+    const n = S.store.results.filter(r => r.d === today).length;
+    const items = pickQuestions(today + ":" + kind + ":" + n);
+    if (!items.length) return;
+    S.session = { kind, items, expanded, idx: 0, answers: items.map(() => ""), done: false };
+    S.view = "test";
+    if (location.hash !== "#test") history.replaceState(null, "", "#test");
+    render();
+  }
+
+  // ---------- question ----------
+  function viewQuestion() {
+    const s = S.session, it = s.items[s.idx], c = cfg();
+    const input = h("input", { id: "answer", class: "answer", type: "text", autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false", enterkeyhint: "next", lang: "en", "aria-label": "英語のつづり", value: s.answers[s.idx] });
+    input.addEventListener("input", () => { s.answers[s.idx] = input.value; });
+    input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); next(); } });
+    const hint = hintText(it.en, c.hint);
+    const last = s.idx === s.items.length - 1;
+    return [
+      h("div", { class: "row spread" }, h("span", { class: "label", text: "第 " + (s.idx + 1) + " 問 / " + s.items.length }), h("span", { class: "no", text: "No." + it.no })),
+      h("div", { class: "progress", "aria-hidden": "true" }, s.items.map((_, i) => h("span", { class: i < s.idx ? "done" : i === s.idx ? "now" : "" }))),
+      s.expanded && s.idx === 0 ? h("span", { class: "chip", text: "範囲が広がりました！ No." + c.start + "〜" + s.expanded.to }) : null,
+      h("div", { class: "card q" },
+        h("div", { class: "row" }, h("span", { class: "tag", text: it.type === "review" ? "復習" : "今の範囲" })),
+        h("div", { class: "meaning", text: it.ja }),
+        hint ? h("div", { class: "hint", text: hint }) : null,
+        input),
+      h("div", { class: "row spread" },
+        h("button", { onclick: prev, disabled: s.idx === 0 }, "← 前へ"),
+        h("div", { class: "row" },
+          h("button", { onclick: () => { s.answers[s.idx] = ""; next(true); } }, "わからない"),
+          h("button", { class: "primary", onclick: () => next() }, last ? "採点する" : "次へ →")))
+    ];
+  }
+  function prev() { const s = S.session; if (s.idx > 0) { s.idx--; render(); } }
+  function next(skip) {
+    const s = S.session;
+    const inp = document.getElementById("answer"); if (inp && !skip) s.answers[s.idx] = inp.value;
+    if (s.idx < s.items.length - 1) { s.idx++; render(); return; }
+    finish();
+  }
+  function finish() {
+    const s = S.session, today = todayStr();
+    s.graded = s.items.map((it, i) => ({ no: it.no, en: it.en, ja: it.ja, type: it.type, answer: s.answers[i].trim(), ok: accepted(it.en).has(norm(s.answers[i])) }));
+    s.score = s.graded.filter(g => g.ok).length;
+    const kind = s.kind === "daily" && S.store.results.some(r => r.d === today && r.k === "daily") ? "practice" : s.kind;
+    S.store.results.push({ d: today, k: kind, f: new Date().toISOString(), s: s.score, t: s.graded.length, i: s.graded.map(g => [g.no, g.ok ? 1 : 0, g.answer, g.type === "review" ? "r" : "n"]) });
+    s.saved = persist();
+    s.done = true;
+    render();
+  }
+
+  // ---------- result ----------
+  function itemList(list) {
+    return h("ul", { class: "items" }, list.map(g => h("li", null,
+      h("span", { class: "mark " + (g.ok ? "ok" : "ng"), "aria-label": g.ok ? "正解" : "不正解", text: g.ok ? "○" : "×" }),
+      h("div", null,
+        h("div", { class: "row" }, h("span", { class: "en", text: g.en }), h("span", { class: "no", text: "No." + g.no })),
+        h("div", { class: "muted", text: g.ja }),
+        !g.ok ? h("div", null, g.answer ? h("span", { class: "yours", text: g.answer }) : h("span", { class: "muted", text: "（未回答）" })) : null))));
+  }
+  function viewResult() {
+    const s = S.session;
+    const msg = s.score === s.items.length ? "全問正解！" : s.score >= s.items.length * 0.8 ? "よくできました。" : "間違えた単語を見直しておこう。";
+    return [
+      h("div", { class: "card" },
+        h("span", { class: "label", text: s.kind === "practice" ? "練習の結果" : "今日の結果" }),
+        h("div", { class: "score" }, h("b", { text: s.score }), h("span", { text: "/ " + s.items.length })),
+        h("p", { text: msg }),
+        h("span", { class: "status " + (s.saved ? "ok" : "err"), text: s.saved ? "記録しました" : "この端末に記録を保存できませんでした" })),
+      h("div", { class: "card" }, h("h2", { text: "答え合わせ" }), itemList(s.graded)),
+      h("button", { class: "primary big", onclick: () => { S.session = null; render(); } }, "終わる")
+    ];
+  }
+
+  // ---------- log ----------
+  function viewLog() {
+    const c = cfg(), st = buildStats();
+    const results = S.store.results;
+    const dailies = results.filter(r => r.k === "daily").sort((a, b) => String(b.f).localeCompare(String(a.f)));
+    const all = results.slice().sort((a, b) => String(b.f).localeCompare(String(a.f)));
+    let streak = 0; { const days = new Set(dailies.map(r => r.d)); const d = new Date(); if (!days.has(todayStr(d))) d.setDate(d.getDate() - 1); while (days.has(todayStr(d))) { streak++; d.setDate(d.getDate() - 1); } }
+    const recent = dailies.slice(0, 7);
+    const avg = recent.length ? (recent.reduce((t, r) => t + r.s / r.t * 10, 0) / recent.length).toFixed(1) : "—";
+    const weak = WORDS.filter(w => { const s = st.get(w.no); return s && s.wrong > 0 && !mastered(s); })
+      .sort((a, b) => (st.get(b.no).wrong - st.get(a.no).wrong) || (a.no - b.no));
+    const inRange = WORDS.filter(w => w.no >= c.start && w.no <= c.end);
+    const cnt = { m: 0, l: 0, f: 0 };
+    for (const w of inRange) { const s = st.get(w.no); if (!s) cnt.f++; else if (mastered(s)) cnt.m++; else cnt.l++; }
+    const tot = inRange.length || 1;
+    const x = expandCheck();
+    const expandNote = c.autoExpand === false ? "範囲の自動拡大はオフです。" :
+      x.blocked ? "範囲を広げる準備ができました。No." + (c.end + 1) + "以降の単語を追加してください。" :
+      "今の範囲を全部出題し、8割を覚えたら、次のテストから範囲が " + (c.expandStep || 50) + "語広がります（今 " + Math.round(x.ratio * 100) + "%）。";
+    return [
+      h("div", { class: "parent-note", text: "保護者の方向けの画面です。記録はこの端末の中だけに保存されています。" }),
+      h("div", { class: "tiles" },
+        h("div", { class: "tile" }, h("span", { class: "label", text: "連続日数" }), h("b", { text: streak }), h("span", { class: "muted", text: "日" })),
+        h("div", { class: "tile" }, h("span", { class: "label", text: "最近7回の平均" }), h("b", { text: avg }), h("span", { class: "muted", text: "/ 10点" })),
+        h("div", { class: "tile" }, h("span", { class: "label", text: "苦手な単語" }), h("b", { text: weak.length }), h("span", { class: "muted", text: "語" }))),
+      h("div", { class: "card" },
+        h("div", { class: "row spread" }, h("h2", { text: "今の範囲の覚え具合" }), h("span", { class: "chip", text: "No." + c.start + "〜" + c.end })),
+        h("div", { class: "bar", role: "img", "aria-label": "覚えた" + cnt.m + "語、練習中" + cnt.l + "語、まだ" + cnt.f + "語" },
+          h("i", { style: "width:" + (cnt.m / tot * 100) + "%;background:var(--ok)" }),
+          h("i", { style: "width:" + (cnt.l / tot * 100) + "%;background:var(--sun)" })),
+        h("div", { class: "legend" },
+          h("span", { style: "--c:var(--ok)", text: "覚えた " + cnt.m }),
+          h("span", { style: "--c:var(--sun)", text: "練習中 " + cnt.l }),
+          h("span", { style: "--c:var(--line)", text: "まだ出ていない " + cnt.f })),
+        h("p", { class: "muted", text: "「覚えた」は、続けて3回正解した単語です（一度も間違えていなければ2回）。" }),
+        h("p", { class: x.blocked ? "status err" : "muted", text: expandNote })),
+      h("div", { class: "card" },
+        h("h2", { text: "苦手な単語" }),
+        weak.length ? h("div", { style: "overflow-x:auto" }, h("table", { class: "tbl" }, h("tbody", null, weak.slice(0, 40).map(w => h("tr", null,
+          h("td", { class: "n" }, h("span", { class: "no", text: "No." + w.no })),
+          h("td", null, h("div", { class: "en", text: w.en }), h("div", { class: "muted", text: w.ja })),
+          h("td", { class: "c", text: "×" + st.get(w.no).wrong })))))) :
+          h("p", { class: "muted", text: "まだありません。テストで間違えた単語がここに並びます。" })),
+      h("div", { class: "card" },
+        h("h2", { text: "テストの記録" }),
+        all.length ? h("div", null, all.slice(0, 30).map(r => h("details", { class: "hist" },
+          h("summary", null,
+            h("span", null, jaDate(r.d), " ", r.k === "practice" ? h("span", { class: "muted", text: "（練習）" }) : null),
+            h("span", { class: "row" }, h("span", { class: "dots" }, (r.i || []).map(it => h("i", { class: it[1] ? "ok" : "" }))), h("b", { text: r.s + "/" + r.t }))),
+          itemList((r.i || []).map(it => { const w = byNo.get(it[0]) || { en: "?", ja: "" }; return { no: it[0], ok: !!it[1], answer: it[2], en: w.en, ja: w.ja }; }))))) :
+          h("p", { class: "muted", text: "まだ記録がありません。" }))
+    ];
+  }
+
+  // ---------- setup ----------
+  function viewSetup() {
+    const c = cfg();
+    const nos = WORDS.map(w => w.no);
+    const reg = nos.length ? "入っている単語 " + nos.length + "語（No." + nos[0] + "〜No." + nos[nos.length - 1] + "）" : "まだ単語が入っていません";
+    const f = (id, label, val, extra) => h("label", { class: "field", for: id }, h("span", { class: "label", text: label }), h("input", Object.assign({ id, type: "number", min: "1", value: val }, extra || {})));
+    const width = c.end - c.start + 1;
+    const exportText = buildExport();
+    return [
+      h("div", { class: "parent-note", text: "保護者の方向けの画面です。ここで変えた設定は、次のテストから使われます。" }),
+      h("div", { class: "card" },
+        h("h2", { text: "今の学習範囲" }),
+        h("p", { class: "muted", text: reg }),
+        h("div", { class: "row" }, f("cfg-start", "はじめ No.", c.start), h("span", { text: "〜" }), f("cfg-end", "おわり No.", c.end)),
+        h("div", { class: "row" }, f("cfg-new", "今の範囲から（問）", c.newCount, { max: "20" }), f("cfg-rev", "復習（問）", c.reviewCount, { max: "20" })),
+        h("label", { class: "field", for: "cfg-hint" }, h("span", { class: "label", text: "ヒント" }),
+          h("select", { id: "cfg-hint" },
+            h("option", { value: "first-len", selected: c.hint === "first-len" }, "頭文字と文字数（例：a _ _ _ _）"),
+            h("option", { value: "first", selected: c.hint === "first" }, "頭文字だけ"),
+            h("option", { value: "none", selected: c.hint === "none" }, "ヒントなし"))),
+        h("div", { class: "row" }, h("input", { id: "cfg-auto", type: "checkbox", checked: c.autoExpand !== false }),
+          h("label", { for: "cfg-auto", text: "8割覚えたら範囲を自動で広げる" }), f("cfg-step", "広げる語数", c.expandStep || 50, { max: "200" })),
+        h("div", { class: "row" },
+          h("button", { class: "primary", onclick: saveConfig }, "保存する"),
+          h("button", { onclick: () => { document.getElementById("cfg-start").value = c.end + 1; document.getElementById("cfg-end").value = c.end + width; saveConfig(); } }, "次の範囲へ進む（" + width + "語）")),
+        S.msg.cfg ? h("span", { class: "status " + S.msg.cfg.t, text: S.msg.cfg.m }) : null),
+      h("div", { class: "card" },
+        h("h2", { text: "記録を Claude に送る" }),
+        h("p", { class: "muted", text: "「記録をコピー」を押して、Claude との会話に貼り付けてください。苦手な単語や進み具合をまとめます。" }),
+        h("div", { class: "row" }, h("button", { class: "primary", onclick: () => copyExport(exportText) }, "記録をコピー")),
+        h("textarea", { id: "export-text", readonly: true, "aria-label": "書き出した記録" }, exportText),
+        S.msg.copy ? h("span", { class: "status " + S.msg.copy.t, text: S.msg.copy.m }) : null),
+      h("div", { class: "card" },
+        h("h2", { text: "記録を戻す" }),
+        h("p", { class: "muted", text: "端末を変えたときや記録が消えたときに、前にコピーした記録を貼り付けて戻します。今の記録と合わせて保存します。" }),
+        h("textarea", { id: "import-text", "aria-label": "戻す記録" }),
+        h("div", { class: "row" }, h("button", { onclick: importData }, "記録を戻す")),
+        S.msg.imp ? h("span", { class: "status " + S.msg.imp.t, text: S.msg.imp.m }) : null)
+    ];
+  }
+  function buildExport() {
+    return "朝の英単語テスト 記録\n" + JSON.stringify({ app: "asa-eitango", v: 1, exportedAt: new Date().toISOString(), cfg: S.store.cfg, results: S.store.results });
+  }
+  async function copyExport(text) {
+    try { await navigator.clipboard.writeText(text); S.msg.copy = { t: "ok", m: "コピーしました。Claude との会話に貼り付けてください。" }; }
+    catch (e) { const ta = document.getElementById("export-text"); if (ta) { ta.focus(); ta.select(); } S.msg.copy = { t: "err", m: "自動でコピーできませんでした。上の欄の文字を全部選んでコピーしてください。" }; }
+    render();
+  }
+  function importData() {
+    const raw = document.getElementById("import-text").value;
+    const i = raw.indexOf("{");
+    try {
+      const obj = JSON.parse(raw.slice(i));
+      if (!obj || obj.app !== "asa-eitango" || !Array.isArray(obj.results)) throw new Error("bad");
+      const seen = new Set(S.store.results.map(r => r.f));
+      let added = 0;
+      for (const r of obj.results) if (r && r.f && !seen.has(r.f)) { S.store.results.push(r); seen.add(r.f); added++; }
+      if (obj.cfg && typeof obj.cfg === "object") S.store.cfg = Object.assign({}, S.store.cfg, obj.cfg);
+      persist();
+      S.msg.imp = { t: "ok", m: added + "回分の記録を戻しました。" };
+    } catch (e) { S.msg.imp = { t: "err", m: "読み取れませんでした。「記録をコピー」で書き出した文字をそのまま貼り付けてください。" }; }
+    render();
+  }
+  function saveConfig() {
+    const v = id => parseInt(document.getElementById(id).value, 10);
+    const start = v("cfg-start"), end = v("cfg-end"), nc = v("cfg-new"), rc = v("cfg-rev");
+    if (!(start >= 1 && end >= start)) { S.msg.cfg = { t: "err", m: "範囲の番号を確かめてください（はじめ ≦ おわり）。" }; render(); return; }
+    if (!(nc >= 0 && rc >= 0 && nc + rc >= 1 && nc + rc <= 30)) { S.msg.cfg = { t: "err", m: "問題数は合わせて1〜30問にしてください。" }; render(); return; }
+    Object.assign(S.store.cfg, { start, end, newCount: nc, reviewCount: rc, hint: document.getElementById("cfg-hint").value, autoExpand: document.getElementById("cfg-auto").checked, expandStep: Math.max(1, v("cfg-step") || 50) });
+    S.msg.cfg = persist() ? { t: "ok", m: "保存しました（No." + start + "〜" + end + "）" } : { t: "err", m: "この端末に保存できませんでした。" };
+    render();
+  }
+
+  load();
+  readHash();
+  render();
+})();
+</script>
+</body>
+</html>
