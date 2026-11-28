@@ -166,32 +166,55 @@
   function viewSettings() {
     const c = S.cfg;
     const f = (id, label, val, extra) => h("label", { class: "field", for: id }, h("span", { class: "label", text: label }), h("input", Object.assign({ id, type: "number", min: "1", value: val }, extra || {})));
-    const width = c.end - c.start + 1;
-    return [h("div", { class: "card" },
+    const auto = c.autoExpand !== false, step = c.expandStep || 50;
+    const maxNo = A.WORDS.length ? A.WORDS[A.WORDS.length - 1].no : 0;
+    const autoBox = h("input", { id: "cfg-auto", type: "checkbox", checked: auto });
+    const endWrap = h("div", { id: "end-wrap", class: "row" }, f("cfg-end", "おわり No.", c.end), h("span", { class: "muted", text: "自動で広げないときだけ使います" }));
+    endWrap.hidden = auto;
+    autoBox.addEventListener("change", () => { endWrap.hidden = autoBox.checked; });
+    return [
+      h("div", { class: "card" },
+        h("div", { class: "row spread" }, h("h2", { text: "今の範囲" }), h("span", { class: "chip", text: "No." + c.start + "〜" + c.end })),
+        h("p", { class: "muted", text: auto ? "8割覚えるたびに " + step + " 語ずつ自動で広がります。おわりの番号を決める必要はありません。" : "自動で広げない設定です。範囲を進めるときは、下の「おわり No.」を変えてください。" }),
+        c.end < maxNo ? h("div", { class: "row" }, h("button", { onclick: expandNow }, "今すぐ " + step + " 語広げる（No." + c.start + "〜" + Math.min(c.end + step, maxNo) + "）")) : null,
+        S.msg.exp ? h("span", { class: "status " + S.msg.exp.t, text: S.msg.exp.m }) : null),
+      h("div", { class: "card" },
       h("h2", { text: "出題の設定" }),
-      h("p", { class: "muted", text: "ここで保存すると、iPad の次のテストから使われます（iPad でページを開き直したとき）。" }),
+      h("p", { class: "muted", text: "ここで保存すると、iPad で次にページを開いたときから使われます。" }),
       h("p", { class: "muted", text: "単語は全 " + A.WORDS.length + " 語。No.1〜199 は身近な基本語、No.200〜983 は基礎（A1）、No.984〜 は発展（A2）です。" }),
-      h("div", { class: "row" }, f("cfg-start", "はじめ No.", c.start), h("span", { text: "〜" }), f("cfg-end", "おわり No.", c.end)),
+      h("div", { class: "row" }, autoBox, h("label", { for: "cfg-auto", text: "8割覚えたら範囲を自動で広げる" })),
+      h("div", { class: "row" }, f("cfg-start", "はじめ No.", c.start), f("cfg-step", "一度に広げる語数", step, { max: "200" })),
+      endWrap,
       h("div", { class: "row" }, f("cfg-new", "今の範囲から（問）", c.newCount, { max: "20" }), f("cfg-rev", "復習（問）", c.reviewCount, { max: "20" })),
       h("label", { class: "field", for: "cfg-hint" }, h("span", { class: "label", text: "ヒント" }),
         h("select", { id: "cfg-hint" },
           h("option", { value: "first-len", selected: c.hint === "first-len" }, "頭文字と文字数（例：a _ _ _ _）"),
           h("option", { value: "first", selected: c.hint === "first" }, "頭文字だけ"),
           h("option", { value: "none", selected: c.hint === "none" }, "ヒントなし"))),
-      h("div", { class: "row" }, h("input", { id: "cfg-auto", type: "checkbox", checked: c.autoExpand !== false }),
-        h("label", { for: "cfg-auto", text: "8割覚えたら範囲を自動で広げる" }), f("cfg-step", "広げる語数", c.expandStep || 50, { max: "200" })),
-      h("div", { class: "row" },
-        h("button", { class: "primary", onclick: () => saveConfig() }, "保存する"),
-        h("button", { onclick: () => { document.getElementById("cfg-start").value = c.end + 1; document.getElementById("cfg-end").value = c.end + width; saveConfig(); } }, "次の範囲へ進む（" + width + "語）")),
+      h("div", { class: "row" }, h("button", { class: "primary", onclick: () => saveConfig() }, "保存する")),
       S.msg.cfg ? h("span", { class: "status " + S.msg.cfg.t, text: S.msg.cfg.m }) : null)];
+  }
+  async function expandNow() {
+    const c = S.cfg, maxNo = A.WORDS[A.WORDS.length - 1].no;
+    const next = Object.assign({}, c, { end: Math.min(c.end + (c.expandStep || 50), maxNo), updatedAt: new Date().toISOString() });
+    S.msg.exp = { t: "muted", m: "広げています…" }; render();
+    try { await S.repo.saveConfig(next, "管理者が範囲を広げた（No." + next.start + "〜" + next.end + "）"); S.cfg = next; S.msg.exp = { t: "ok", m: "No." + next.start + "〜" + next.end + " に広げました。" }; }
+    catch (e) { S.msg.exp = { t: "err", m: A.errorText(e) }; }
+    render();
   }
   async function saveConfig() {
     const v = id => parseInt(document.getElementById(id).value, 10);
-    const start = v("cfg-start"), end = v("cfg-end"), nc = v("cfg-new"), rc = v("cfg-rev");
-    if (!(start >= 1 && end >= start)) { S.msg.cfg = { t: "err", m: "範囲の番号を確かめてください（はじめ ≦ おわり）。" }; render(); return; }
+    const c = S.cfg, maxNo = A.WORDS.length ? A.WORDS[A.WORDS.length - 1].no : 1;
+    const auto = document.getElementById("cfg-auto").checked, step = Math.max(1, v("cfg-step") || 50);
+    const start = v("cfg-start"), nc = v("cfg-new"), rc = v("cfg-rev");
+    // 自動のときは、おわりを今のまま使う（はじめが今のおわりを越えたら、はじめから「広げる語数」ぶん）
+    let end = auto ? (start <= c.end ? c.end : start + step - 1) : v("cfg-end");
+    end = Math.min(end, maxNo);
+    if (!(start >= 1 && start <= maxNo)) { S.msg.cfg = { t: "err", m: "はじめの番号は 1〜" + maxNo + " にしてください。" }; render(); return; }
+    if (!(end >= start)) { S.msg.cfg = { t: "err", m: "おわりの番号は、はじめの番号以上にしてください。" }; render(); return; }
     if (!(nc >= 0 && rc >= 0 && nc + rc >= 1 && nc + rc <= 30)) { S.msg.cfg = { t: "err", m: "問題数は合わせて1〜30問にしてください。" }; render(); return; }
     const next = Object.assign({}, S.cfg, { start, end, newCount: nc, reviewCount: rc, hint: document.getElementById("cfg-hint").value,
-      autoExpand: document.getElementById("cfg-auto").checked, expandStep: Math.max(1, v("cfg-step") || 50), updatedAt: new Date().toISOString() });
+      autoExpand: auto, expandStep: step, updatedAt: new Date().toISOString() });
     S.msg.cfg = { t: "muted", m: "保存しています…" }; render();
     try { await S.repo.saveConfig(next, "管理者が設定を変更（No." + start + "〜" + end + "）"); S.cfg = next; S.msg.cfg = { t: "ok", m: "保存しました（No." + start + "〜" + end + "）" }; }
     catch (e) { S.msg.cfg = { t: "err", m: A.errorText(e) }; }
