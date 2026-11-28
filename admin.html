@@ -9,7 +9,7 @@
 <title>朝テスト 管理</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div class="wrap">
@@ -26,8 +26,8 @@
   <footer class="foot" id="foot"></footer>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="words.js"></script>
-<script src="core.js"></script>
+<script src="words.js?v=2"></script>
+<script src="core.js?v=2"></script>
 <script>
 (function () {
   "use strict";
@@ -62,9 +62,9 @@
     else v = { summary: viewSummary, history: viewHistory, settings: viewSettings, devices: viewDevices }[S.view]();
     document.getElementById("main").replaceChildren(...v.filter(Boolean));
     const foot = document.getElementById("foot");
-    foot.replaceChildren(
+    foot.replaceChildren(...[
       S.loaded ? h("div", { class: "row" }, h("span", { text: "最終読み込み " + S.loadedAt.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) }), h("button", { onclick: reload, disabled: S.loading }, S.loading ? "読み込み中…" : "最新にする")) : null,
-      window.SOURCE ? h("span", { text: String(window.SOURCE) }) : null);
+      window.SOURCE ? h("span", { text: String(window.SOURCE) }) : null].filter(Boolean));
     if (S.view === "devices" && S.loaded) drawQr();
   }
 
@@ -87,7 +87,7 @@
       if (!(await repo.check())) throw Object.assign(new Error(), { status: 404 });
       A.safeSet(TOKEN_KEY, t); S.token = t; S.repo = repo; S.msg.connect = null;
       reload();
-    } catch (e) { S.msg.connect = { t: "err", m: A.errorText(e) }; render(); }
+    } catch (e) { S.msg.connect = { t: "err", m: (e.status === 404 || e.status === 401 || e.status === 403) ? await repo.diagnose() : A.errorText(e) }; render(); }
   }
   function forget() { A.safeDel(TOKEN_KEY); S.token = null; S.repo = null; S.loaded = false; S.error = null; render(); }
 

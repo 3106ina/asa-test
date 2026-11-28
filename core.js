@@ -175,7 +175,17 @@
           if (!done) throw new Error("記録の保存がぶつかりました。");
         }
       },
-      async check() { const r = await call("GET", "config.json"); return !!r.data; }
+      async check() { const r = await call("GET", "config.json"); return !!r.data; },
+      // つなげなかったときの原因調べ：リポジトリ自体が見えるか（見えるなら Contents 権限がない）
+      async diagnose() {
+        try {
+          const res = await fetch("https://api.github.com/repos/" + DATA_REPO + "?t=" + Date.now(), { cache: "no-store", headers: { "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } });
+          if (res.status === 401) return "合鍵が正しくありません。コピーボタンで合鍵全体をコピーし直して、貼り付けてください。";
+          if (res.status === 200) return "合鍵は「asa-test-data」を見られますが、中身を読み書きする権限がありません。GitHub の合鍵の画面で「Permissions」に「Contents」を追加し、「Read and write」にして保存してください。";
+          if (res.status === 404) return "合鍵の対象に「asa-test-data」が入っていません。GitHub の合鍵の画面で「Repository access」を確かめて保存してください。";
+          return "GitHub から予期しない返事がありました（" + res.status + "）。";
+        } catch (e) { return "通信できませんでした。"; }
+      }
     };
   }
 
