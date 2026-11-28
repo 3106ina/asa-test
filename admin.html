@@ -136,7 +136,7 @@
           h("span", { style: "--c:var(--line)", text: "まだ出ていない " + x.cnt.f })),
         h("p", { class: "muted", text: "「覚えた」は、続けて3回正解した単語です（一度も間違えていなければ2回）。" }),
         h("p", { class: ex.ready ? "status ok" : ex.blocked ? "status err" : "muted", text: expandNote }),
-        ex.ready ? h("div", { class: "row" }, h("a", { href: "#settings" }, "範囲を広げる →")) : null),
+        expandButton()),
       h("div", { class: "card" },
         h("div", { class: "row spread" }, h("h2", { text: "苦手な単語" }), h("span", { class: "muted", text: x.weak.length + "語" })),
         x.weak.length ? h("div", { style: "overflow-x:auto" }, h("table", { class: "tbl" }, h("tbody", null, x.weak.slice(0, 40).map(w => h("tr", null,
@@ -174,8 +174,7 @@
       h("div", { class: "card" },
         h("div", { class: "row spread" }, h("h2", { text: "今の範囲" }), h("span", { class: "chip", text: "No." + c.start + "〜" + c.end })),
         h("p", { class: ex.ready ? "status ok" : "muted", text: ex.ready ? "8割を覚えました。広げどきです。" : "範囲は自動では広がりません。進めたいときに、下のボタンで広げてください（今の範囲の覚え具合 " + Math.round(ex.ratio * 100) + "%）。" }),
-        c.end < maxNo ? h("div", { class: "row" }, h("button", { class: "primary", onclick: expandNow }, step + " 語広げる（No." + c.start + "〜" + Math.min(c.end + step, maxNo) + "）")) : h("p", { class: "muted", text: "最後の単語まで範囲に入っています。" }),
-        S.msg.exp ? h("span", { class: "status " + S.msg.exp.t, text: S.msg.exp.m }) : null),
+        expandButton()),
       h("div", { class: "card" },
       h("h2", { text: "出題の設定" }),
       h("p", { class: "muted", text: "ここで保存すると、iPad で次にページを開いたときから使われます。" }),
@@ -191,7 +190,20 @@
       h("div", { class: "row" }, h("button", { class: "primary", onclick: () => saveConfig() }, "保存する")),
       S.msg.cfg ? h("span", { class: "status " + S.msg.cfg.t, text: S.msg.cfg.m }) : null)];
   }
+  // 範囲を広げるボタン（概要・設定の両方に出す）
+  function expandButton() {
+    const c = S.cfg, step = c.expandStep || 50, maxNo = A.WORDS.length ? A.WORDS[A.WORDS.length - 1].no : 0;
+    if (c.end >= maxNo) return h("p", { class: "muted", text: "最後の単語まで範囲に入っています。" });
+    return h("div", { style: "display:flex;flex-direction:column;gap:6px" },
+      h("button", { class: "primary big", onclick: expandNow, disabled: !!S.expanding }, S.expanding ? "広げています…" : "範囲を " + step + " 語広げる（No." + c.start + "〜" + Math.min(c.end + step, maxNo) + " にする）"),
+      S.msg.exp ? h("span", { class: "status " + S.msg.exp.t, text: S.msg.exp.m }) : null);
+  }
   async function expandNow() {
+    if (S.expanding) return;
+    S.expanding = true;
+    try { await expandCore(); } finally { S.expanding = false; render(); }
+  }
+  async function expandCore() {
     const c = S.cfg, maxNo = A.WORDS[A.WORDS.length - 1].no;
     const next = Object.assign({}, c, { end: Math.min(c.end + (c.expandStep || 50), maxNo), updatedAt: new Date().toISOString() });
     S.msg.exp = { t: "muted", m: "広げています…" }; render();
