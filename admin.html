@@ -9,7 +9,7 @@
 <title>朝テスト 管理</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div class="wrap">
@@ -19,7 +19,7 @@
       <a href="#summary" data-v="summary">概要</a>
       <a href="#history" data-v="history">記録</a>
       <a href="#settings" data-v="settings">設定</a>
-      <a href="#devices" data-v="devices">iPad</a>
+      <a href="#devices" data-v="devices">QR</a>
     </nav>
   </header>
   <main id="main"><div class="card"><p class="muted">読み込んでいます…</p></div></main>
@@ -27,14 +27,20 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="words.js?v=2"></script>
-<script src="core.js?v=2"></script>
+<script src="core.js?v=3"></script>
 <script>
 (function () {
   "use strict";
   const A = window.Asa, h = A.h;
   const TOKEN_KEY = "asa-eitango-admin-key";
-  const S = { token: A.safeGet(TOKEN_KEY), repo: null, cfg: null, results: [], loaded: false, loading: false, error: null, view: "summary", msg: {} };
-  if (S.token) S.repo = A.makeRepo(S.token);
+  const S = { token: null, repo: null, cfg: null, results: [], loaded: false, loading: false, error: null, view: "summary", msg: {} };
+  // 管理者用 QR コード（#k=合鍵）から開いたときは、その合鍵を使う。アドレス欄からは合鍵を消しておく
+  (function readKey() {
+    const m = /(?:^#|&)k=([^&]+)/.exec(location.hash || "");
+    if (m) { A.safeSet(TOKEN_KEY, decodeURIComponent(m[1])); S.token = decodeURIComponent(m[1]); try { history.replaceState(null, "", location.pathname + "#summary"); } catch (e) {} }
+    else S.token = A.safeGet(TOKEN_KEY);
+    if (S.token) S.repo = A.makeRepo(S.token);
+  })();
 
   function readHash() { const v = (location.hash || "").slice(1); S.view = ["summary", "history", "settings", "devices"].includes(v) ? v : "summary"; }
   window.addEventListener("hashchange", () => { readHash(); render(); });
@@ -192,35 +198,62 @@
     render();
   }
 
-  // ---------- iPad をつなぐ ----------
-  function studentLink() { return location.origin + location.pathname.replace(/admin\.html$/, "") + "#k=" + encodeURIComponent(S.token); }
+  // ---------- QR コード（受験者用・管理者用） ----------
+  const siteBase = () => location.origin + location.pathname.replace(/admin\.html$/, "");
+  const links = {
+    student: () => siteBase() + "#k=" + encodeURIComponent(S.token),
+    admin: () => siteBase() + "admin.html#k=" + encodeURIComponent(S.token)
+  };
+  function qrCard(kind, title, lead) {
+    return h("div", { class: "card" },
+      h("h2", { text: title }),
+      h("p", { class: "muted", text: lead }),
+      h("div", { class: "qr", id: "qr-" + kind }),
+      h("div", { class: "row" },
+        h("button", { onclick: () => saveQr(kind, title) }, "画像として保存"),
+        h("button", { onclick: () => copyLink(kind) }, "リンクをコピー")),
+      S.msg[kind] ? h("span", { class: "status " + S.msg[kind].t, text: S.msg[kind].m }) : null);
+  }
   function viewDevices() {
     return [
+      h("p", { class: "parent-note", text: "QR コードを読み取るだけで使えます。どの端末で開いても、記録は同じものが見えます。QR コードには合鍵が入っているので、家族以外には見せないでください。" }),
+      qrCard("student", "受験者用（息子さんの iPad）", "毎朝これを読み取ってテストを始めます。ブックマークしておけば、次からはそこから開けます。"),
+      qrCard("admin", "管理者用（保護者のスマホなど）", "成績を見たり、範囲を変えたりするときに読み取ります。"),
       h("div", { class: "card" },
-        h("h2", { text: "iPad をつなぐ" }),
-        h("ol", { class: "muted", style: "margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:4px" },
-          h("li", { text: "iPad のカメラで下の QR コードを読み取り、Safari で開きます。" }),
-          h("li", { text: "共有ボタン（□に↑）から「ホーム画面に追加」を押します。" }),
-          h("li", { text: "これからは、ホーム画面の「朝テスト」アイコンから開きます。画面の下に「記録は保護者の方に届いています」と出れば完了です。" })),
-        h("div", { class: "qr", id: "qr" }),
-        h("p", { class: "status err", text: "この QR コードには合鍵が入っています。息子さんの iPad 以外では読み取らず、人に見せないでください。" }),
-        h("div", { class: "row" }, h("button", { onclick: copyLink }, "リンクをコピー")),
-        S.msg.copy ? h("span", { class: "status " + S.msg.copy.t, text: S.msg.copy.m }) : null),
-      h("div", { class: "card" },
-        h("h2", { text: "この端末の合鍵" }),
-        h("p", { class: "muted", text: "合鍵を作り直したときや、この端末で管理しなくなるときは、ここで消してください。" }),
+        h("h2", { text: "合鍵を作り直したとき" }),
+        h("p", { class: "muted", text: "この端末から合鍵を消して、新しい合鍵でつなぎ直すと、新しい QR コードが出ます。古い QR コードは使えなくなります。" }),
         h("div", { class: "row" }, h("button", { class: "danger", onclick: forget }, "この端末から合鍵を消す")))
     ];
   }
   function drawQr() {
-    const el = document.getElementById("qr");
-    if (!el || el.childElementCount) return;
-    if (typeof QRCode === "undefined") { el.replaceChildren(h("p", { class: "muted", text: "QR コードを表示できませんでした。「リンクをコピー」を使ってください。" })); return; }
-    new QRCode(el, { text: studentLink(), width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+    for (const kind of ["student", "admin"]) {
+      const el = document.getElementById("qr-" + kind);
+      if (!el || el.childElementCount) continue;
+      if (typeof QRCode === "undefined") { el.replaceChildren(h("p", { class: "muted", text: "QR コードを表示できませんでした。「リンクをコピー」を使ってください。" })); continue; }
+      new QRCode(el, { text: links[kind](), width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+    }
   }
-  async function copyLink() {
-    try { await navigator.clipboard.writeText(studentLink()); S.msg.copy = { t: "ok", m: "コピーしました。iPad に送って Safari で開いてください。" }; }
-    catch (e) { S.msg.copy = { t: "err", m: "コピーできませんでした。QR コードを使ってください。" }; }
+  function saveQr(kind, title) {
+    const el = document.getElementById("qr-" + kind);
+    const canvas = el && el.querySelector("canvas");
+    if (!canvas) { S.msg[kind] = { t: "err", m: "保存できませんでした。画面を長押しするか、スクリーンショットで保存してください。" }; render(); return; }
+    // 余白と見出しをつけた画像にする
+    const pad = 32, W = canvas.width + pad * 2, H = canvas.height + pad * 2 + 40;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H);
+    g.drawImage(canvas, pad, pad);
+    g.fillStyle = "#17263a"; g.font = "bold 18px sans-serif"; g.textAlign = "center";
+    g.fillText(kind === "student" ? "朝の英単語テスト" : "朝テスト 管理", W / 2, H - 22);
+    const a = document.createElement("a");
+    a.href = c.toDataURL("image/png");
+    a.download = kind === "student" ? "朝テスト_受験者用QR.png" : "朝テスト_管理者用QR.png";
+    document.body.appendChild(a); a.click(); a.remove();
+    S.msg[kind] = { t: "ok", m: "保存しました。" }; render();
+  }
+  async function copyLink(kind) {
+    try { await navigator.clipboard.writeText(links[kind]()); S.msg[kind] = { t: "ok", m: "コピーしました。" }; }
+    catch (e) { S.msg[kind] = { t: "err", m: "コピーできませんでした。QR コードを使ってください。" }; }
     render();
   }
 

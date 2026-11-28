@@ -14,7 +14,7 @@
 <title>朝の英単語テスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div class="wrap">
@@ -25,7 +25,7 @@
   <footer class="foot" id="foot"></footer>
 </div>
 <script src="words.js?v=2"></script>
-<script src="core.js?v=2"></script>
+<script src="core.js?v=3"></script>
 <script>
 (function () {
   "use strict";
@@ -102,7 +102,7 @@
   }
   function renderFoot() {
     const f = document.getElementById("foot");
-    if (!S.repo) { f.replaceChildren(h("span", { class: "sync", text: "記録はこの端末だけに保存されています（保護者の方へ：管理者用ページの「iPadをつなぐ」から設定できます）" })); return; }
+    if (!S.repo) { f.replaceChildren(h("span", { class: "sync", text: "記録が保護者の方に届きません。受験者用の QR コードから開き直してください。" })); return; }
     const color = { ok: "var(--ok)", err: "var(--ng)", busy: "var(--sun)" }[S.sync.state] || "var(--line)";
     f.replaceChildren(h("span", { class: "sync", style: "--c:" + color, text: S.sync.msg || "記録の連動：設定済み" }));
   }
