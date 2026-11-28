@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="icon.png">
+<title>朝テスト 管理</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="date">保護者用</span><h1>朝テスト 管理</h1></div>
+    <nav class="tabs" id="tabs" hidden>
+      <a href="#summary" data-v="summary">概要</a>
+      <a href="#history" data-v="history">記録</a>
+      <a href="#settings" data-v="settings">設定</a>
+      <a href="#devices" data-v="devices">iPad</a>
+    </nav>
+  </header>
+  <main id="main"><div class="card"><p class="muted">読み込んでいます…</p></div></main>
+  <footer class="foot" id="foot"></footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="words.js"></script>
+<script src="core.js"></script>
+<script>
+(function () {
+  "use strict";
+  const A = window.Asa, h = A.h;
+  const TOKEN_KEY = "asa-eitango-admin-key";
+  const S = { token: A.safeGet(TOKEN_KEY), repo: null, cfg: null, results: [], loaded: false, loading: false, error: null, view: "summary", msg: {} };
+  if (S.token) S.repo = A.makeRepo(S.token);
+
+  function readHash() { const v = (location.hash || "").slice(1); S.view = ["summary", "history", "settings", "devices"].includes(v) ? v : "summary"; }
+  window.addEventListener("hashchange", () => { readHash(); render(); });
+
+  async function reload() {
+    if (!S.repo) return;
+    S.loading = true; S.error = null; render();
+    try {
+      const c = await S.repo.getConfig();
+      S.cfg = Object.assign({}, A.BASE_CFG, c.json || {});
+      S.results = await S.repo.getAllResults();
+      S.loaded = true; S.loadedAt = new Date();
+    } catch (e) { S.error = A.errorText(e); }
+    S.loading = false; render();
+  }
+
+  function render() {
+    const tabs = document.getElementById("tabs");
+    tabs.hidden = !S.repo;
+    for (const a of tabs.querySelectorAll("a")) { if (a.dataset.v === S.view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+    let v;
+    if (!S.repo) v = viewConnect();
+    else if (!S.loaded) v = [h("div", { class: "card" }, S.error ? h("p", { class: "status err", text: S.error }) : h("p", { class: "muted", text: "記録を読み込んでいます…" }),
+      S.error ? h("div", { class: "row" }, h("button", { onclick: reload }, "もう一度読み込む"), h("button", { class: "danger", onclick: forget }, "合鍵を入れ直す")) : null)];
+    else v = { summary: viewSummary, history: viewHistory, settings: viewSettings, devices: viewDevices }[S.view]();
+    document.getElementById("main").replaceChildren(...v.filter(Boolean));
+    const foot = document.getElementById("foot");
+    foot.replaceChildren(
+      S.loaded ? h("div", { class: "row" }, h("span", { text: "最終読み込み " + S.loadedAt.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) }), h("button", { onclick: reload, disabled: S.loading }, S.loading ? "読み込み中…" : "最新にする")) : null,
+      window.SOURCE ? h("span", { text: String(window.SOURCE) }) : null);
+    if (S.view === "devices" && S.loaded) drawQr();
+  }
+
+  // ---------- 接続（合鍵） ----------
+  function viewConnect() {
+    const input = h("input", { id: "token", type: "password", autocomplete: "off", placeholder: "github_pat_…", style: "width:100%" });
+    return [h("div", { class: "card" },
+      h("h2", { text: "記録の置き場所につなぐ" }),
+      h("p", { class: "muted", text: "GitHub で作った合鍵（アクセストークン）を貼り付けてください。合鍵はこの端末の中だけに保存され、ページには載りません。" }),
+      h("label", { class: "field", for: "token" }, h("span", { class: "label", text: "合鍵" }), input),
+      h("div", { class: "row" }, h("button", { class: "primary", onclick: connect }, "つなぐ")),
+      S.msg.connect ? h("span", { class: "status " + S.msg.connect.t, text: S.msg.connect.m }) : null)];
+  }
+  async function connect() {
+    const t = document.getElementById("token").value.trim();
+    if (!t) { S.msg.connect = { t: "err", m: "合鍵を貼り付けてください。" }; render(); return; }
+    S.msg.connect = { t: "muted", m: "確かめています…" }; render();
+    const repo = A.makeRepo(t);
+    try {
+      if (!(await repo.check())) throw Object.assign(new Error(), { status: 404 });
+      A.safeSet(TOKEN_KEY, t); S.token = t; S.repo = repo; S.msg.connect = null;
+      reload();
+    } catch (e) { S.msg.connect = { t: "err", m: A.errorText(e) }; render(); }
+  }
+  function forget() { A.safeDel(TOKEN_KEY); S.token = null; S.repo = null; S.loaded = false; S.error = null; render(); }
+
+  // ---------- 概要 ----------
+  function computed() {
+    const st = A.buildStats(S.results), c = S.cfg, today = A.todayStr();
+    const dailies = S.results.filter(r => r.k === "daily").sort((a, b) => String(b.f).localeCompare(String(a.f)));
+    let streak = 0; { const days = new Set(dailies.map(r => r.d)); const d = new Date(); if (!days.has(A.todayStr(d))) d.setDate(d.getDate() - 1); while (days.has(A.todayStr(d))) { streak++; d.setDate(d.getDate() - 1); } }
+    const recent = dailies.slice(0, 7);
+    const avg = recent.length ? (recent.reduce((t, r) => t + r.s / r.t * 10, 0) / recent.length).toFixed(1) : "—";
+    const weak = A.WORDS.filter(w => { const s = st.get(w.no); return s && s.wrong > 0 && !A.mastered(s); })
+      .sort((a, b) => (st.get(b.no).wrong - st.get(a.no).wrong) || (a.no - b.no));
+    const inRange = A.WORDS.filter(w => w.no >= c.start && w.no <= c.end);
+    const cnt = { m: 0, l: 0, f: 0 };
+    for (const w of inRange) { const s = st.get(w.no); if (!s) cnt.f++; else if (A.mastered(s)) cnt.m++; else cnt.l++; }
+    let mAll = 0; for (const w of A.WORDS) if (A.mastered(st.get(w.no))) mAll++;
+    return { st, dailies, streak, avg, weak, inRange, cnt, todayDone: dailies.find(r => r.d === today), mAll };
+  }
+  function viewSummary() {
+    const c = S.cfg, x = computed(), tot = x.inRange.length || 1, ex = A.expandCheck(c, S.results);
+    const expandNote = c.autoExpand === false ? "範囲の自動拡大はオフです。" :
+      ex.blocked ? "範囲を広げる準備ができましたが、No." + (c.end + 1) + "以降の単語がありません。" :
+      "今の範囲を全部出題し、8割を覚えたら、次のテストから範囲が " + (c.expandStep || 50) + "語広がります（今 " + Math.round(ex.ratio * 100) + "%）。";
+    return [
+      h("div", { class: "card" },
+        h("span", { class: "label", text: A.jaDate(A.todayStr()) + " の朝テスト" }),
+        x.todayDone ? h("div", { class: "score" }, h("b", { text: x.todayDone.s }), h("span", { text: "/ " + x.todayDone.t })) : h("p", { class: "status err", text: "まだ受けていません" })),
+      h("div", { class: "tiles" },
+        h("div", { class: "tile" }, h("span", { class: "label", text: "連続日数" }), h("b", { text: x.streak }), h("span", { class: "muted", text: "日" })),
+        h("div", { class: "tile" }, h("span", { class: "label", text: "最近7回の平均" }), h("b", { text: x.avg }), h("span", { class: "muted", text: "/ 10点" })),
+        h("div", { class: "tile" }, h("span", { class: "label", text: "覚えた単語" }), h("b", { text: x.mAll }), h("span", { class: "muted", text: "/ " + A.WORDS.length + "語" }))),
+      h("div", { class: "card" },
+        h("div", { class: "row spread" }, h("h2", { text: "今の範囲の覚え具合" }), h("span", { class: "chip", text: "No." + c.start + "〜" + c.end })),
+        h("div", { class: "bar", role: "img", "aria-label": "覚えた" + x.cnt.m + "語、練習中" + x.cnt.l + "語、まだ" + x.cnt.f + "語" },
+          h("i", { style: "width:" + (x.cnt.m / tot * 100) + "%;background:var(--ok)" }),
+          h("i", { style: "width:" + (x.cnt.l / tot * 100) + "%;background:var(--sun)" })),
+        h("div", { class: "legend" },
+          h("span", { style: "--c:var(--ok)", text: "覚えた " + x.cnt.m }),
+          h("span", { style: "--c:var(--sun)", text: "練習中 " + x.cnt.l }),
+          h("span", { style: "--c:var(--line)", text: "まだ出ていない " + x.cnt.f })),
+        h("p", { class: "muted", text: "「覚えた」は、続けて3回正解した単語です（一度も間違えていなければ2回）。" }),
+        h("p", { class: ex.blocked ? "status err" : "muted", text: expandNote })),
+      h("div", { class: "card" },
+        h("div", { class: "row spread" }, h("h2", { text: "苦手な単語" }), h("span", { class: "muted", text: x.weak.length + "語" })),
+        x.weak.length ? h("div", { style: "overflow-x:auto" }, h("table", { class: "tbl" }, h("tbody", null, x.weak.slice(0, 40).map(w => h("tr", null,
+          h("td", { class: "n" }, h("span", { class: "no", text: "No." + w.no })),
+          h("td", null, h("div", { class: "en", text: w.en }), h("div", { class: "muted", text: w.ja })),
+          h("td", { class: "c", text: "×" + x.st.get(w.no).wrong })))))) :
+          h("p", { class: "muted", text: "まだありません。テストで間違えた単語がここに並びます。" }))
+    ];
+  }
+
+  // ---------- 記録 ----------
+  function viewHistory() {
+    const all = S.results.slice().sort((a, b) => String(b.f).localeCompare(String(a.f)));
+    return [h("div", { class: "card" },
+      h("div", { class: "row spread" }, h("h2", { text: "テストの記録" }), h("span", { class: "muted", text: all.length + "回" })),
+      all.length ? h("div", null, all.slice(0, 60).map(r => h("details", { class: "hist" },
+        h("summary", null,
+          h("span", null, A.jaDate(r.d), " ", h("span", { class: "muted", text: new Date(r.f).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) + (r.k === "practice" ? "（練習）" : "") })),
+          h("span", { class: "row" }, h("span", { class: "dots" }, (r.i || []).map(it => h("i", { class: it[1] ? "ok" : "" }))), h("b", { text: r.s + "/" + r.t }))),
+        h("ul", { class: "items" }, (r.i || []).map(it => { const w = A.byNo.get(it[0]) || { en: "?", ja: "" }; return h("li", null,
+          h("span", { class: "mark " + (it[1] ? "ok" : "ng"), text: it[1] ? "○" : "×" }),
+          h("div", null, h("span", { class: "en", text: w.en }), " ", h("span", { class: "no", text: "No." + it[0] }), h("div", { class: "muted", text: w.ja }),
+            !it[1] ? h("div", null, it[2] ? h("span", { class: "yours", text: it[2] }) : h("span", { class: "muted", text: "（未回答）" })) : null)); }))))) :
+        h("p", { class: "muted", text: "まだ記録がありません。iPad でテストを受けると、ここに届きます。" }))];
+  }
+
+  // ---------- 設定 ----------
+  function viewSettings() {
+    const c = S.cfg;
+    const f = (id, label, val, extra) => h("label", { class: "field", for: id }, h("span", { class: "label", text: label }), h("input", Object.assign({ id, type: "number", min: "1", value: val }, extra || {})));
+    const width = c.end - c.start + 1;
+    return [h("div", { class: "card" },
+      h("h2", { text: "出題の設定" }),
+      h("p", { class: "muted", text: "ここで保存すると、iPad の次のテストから使われます（iPad でページを開き直したとき）。" }),
+      h("p", { class: "muted", text: "単語は全 " + A.WORDS.length + " 語。No.1〜199 は身近な基本語、No.200〜983 は基礎（A1）、No.984〜 は発展（A2）です。" }),
+      h("div", { class: "row" }, f("cfg-start", "はじめ No.", c.start), h("span", { text: "〜" }), f("cfg-end", "おわり No.", c.end)),
+      h("div", { class: "row" }, f("cfg-new", "今の範囲から（問）", c.newCount, { max: "20" }), f("cfg-rev", "復習（問）", c.reviewCount, { max: "20" })),
+      h("label", { class: "field", for: "cfg-hint" }, h("span", { class: "label", text: "ヒント" }),
+        h("select", { id: "cfg-hint" },
+          h("option", { value: "first-len", selected: c.hint === "first-len" }, "頭文字と文字数（例：a _ _ _ _）"),
+          h("option", { value: "first", selected: c.hint === "first" }, "頭文字だけ"),
+          h("option", { value: "none", selected: c.hint === "none" }, "ヒントなし"))),
+      h("div", { class: "row" }, h("input", { id: "cfg-auto", type: "checkbox", checked: c.autoExpand !== false }),
+        h("label", { for: "cfg-auto", text: "8割覚えたら範囲を自動で広げる" }), f("cfg-step", "広げる語数", c.expandStep || 50, { max: "200" })),
+      h("div", { class: "row" },
+        h("button", { class: "primary", onclick: () => saveConfig() }, "保存する"),
+        h("button", { onclick: () => { document.getElementById("cfg-start").value = c.end + 1; document.getElementById("cfg-end").value = c.end + width; saveConfig(); } }, "次の範囲へ進む（" + width + "語）")),
+      S.msg.cfg ? h("span", { class: "status " + S.msg.cfg.t, text: S.msg.cfg.m }) : null)];
+  }
+  async function saveConfig() {
+    const v = id => parseInt(document.getElementById(id).value, 10);
+    const start = v("cfg-start"), end = v("cfg-end"), nc = v("cfg-new"), rc = v("cfg-rev");
+    if (!(start >= 1 && end >= start)) { S.msg.cfg = { t: "err", m: "範囲の番号を確かめてください（はじめ ≦ おわり）。" }; render(); return; }
+    if (!(nc >= 0 && rc >= 0 && nc + rc >= 1 && nc + rc <= 30)) { S.msg.cfg = { t: "err", m: "問題数は合わせて1〜30問にしてください。" }; render(); return; }
+    const next = Object.assign({}, S.cfg, { start, end, newCount: nc, reviewCount: rc, hint: document.getElementById("cfg-hint").value,
+      autoExpand: document.getElementById("cfg-auto").checked, expandStep: Math.max(1, v("cfg-step") || 50), updatedAt: new Date().toISOString() });
+    S.msg.cfg = { t: "muted", m: "保存しています…" }; render();
+    try { await S.repo.saveConfig(next, "管理者が設定を変更（No." + start + "〜" + end + "）"); S.cfg = next; S.msg.cfg = { t: "ok", m: "保存しました（No." + start + "〜" + end + "）" }; }
+    catch (e) { S.msg.cfg = { t: "err", m: A.errorText(e) }; }
+    render();
+  }
+
+  // ---------- iPad をつなぐ ----------
+  function studentLink() { return location.origin + location.pathname.replace(/admin\.html$/, "") + "#k=" + encodeURIComponent(S.token); }
+  function viewDevices() {
+    return [
+      h("div", { class: "card" },
+        h("h2", { text: "iPad をつなぐ" }),
+        h("ol", { class: "muted", style: "margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:4px" },
+          h("li", { text: "iPad のカメラで下の QR コードを読み取り、Safari で開きます。" }),
+          h("li", { text: "共有ボタン（□に↑）から「ホーム画面に追加」を押します。" }),
+          h("li", { text: "これからは、ホーム画面の「朝テスト」アイコンから開きます。画面の下に「記録は保護者の方に届いています」と出れば完了です。" })),
+        h("div", { class: "qr", id: "qr" }),
+        h("p", { class: "status err", text: "この QR コードには合鍵が入っています。息子さんの iPad 以外では読み取らず、人に見せないでください。" }),
+        h("div", { class: "row" }, h("button", { onclick: copyLink }, "リンクをコピー")),
+        S.msg.copy ? h("span", { class: "status " + S.msg.copy.t, text: S.msg.copy.m }) : null),
+      h("div", { class: "card" },
+        h("h2", { text: "この端末の合鍵" }),
+        h("p", { class: "muted", text: "合鍵を作り直したときや、この端末で管理しなくなるときは、ここで消してください。" }),
+        h("div", { class: "row" }, h("button", { class: "danger", onclick: forget }, "この端末から合鍵を消す")))
+    ];
+  }
+  function drawQr() {
+    const el = document.getElementById("qr");
+    if (!el || el.childElementCount) return;
+    if (typeof QRCode === "undefined") { el.replaceChildren(h("p", { class: "muted", text: "QR コードを表示できませんでした。「リンクをコピー」を使ってください。" })); return; }
+    new QRCode(el, { text: studentLink(), width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+  }
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(studentLink()); S.msg.copy = { t: "ok", m: "コピーしました。iPad に送って Safari で開いてください。" }; }
+    catch (e) { S.msg.copy = { t: "err", m: "コピーできませんでした。QR コードを使ってください。" }; }
+    render();
+  }
+
+  readHash();
+  render();
+  reload();
+})();
+</script>
+</body>
+</html>
