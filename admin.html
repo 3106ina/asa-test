@@ -29,7 +29,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // 新しい版が出ていたら読み込み直す（端末に古いページが残っていても、すぐ新しくなるように）
-window.APP_VER = "22";
+window.APP_VER = "23";
 window.checkUpdate = function (busy) {
   if (busy && busy()) return;
   fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {

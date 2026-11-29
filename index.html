@@ -26,7 +26,7 @@
 </div>
 <script>
 // 新しい版が出ていたら読み込み直す（端末に古いページが残っていても、すぐ新しくなるように）
-window.APP_VER = "22";
+window.APP_VER = "23";
 window.checkUpdate = function (busy) {
   if (busy && busy()) return;
   fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -440,21 +440,42 @@ window.checkUpdate = function (busy) {
 
   // ---------- 画面キーボードを出す・しまうボタン（タッチ画面の端末だけ） ----------
   const isTouch = () => { try { return window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window; } catch (e) { return false; } };
+  // 画面キーボードが今出ているかは、「見えている高さ」が縮んでいるかで判断する。
+  // （iPad のキーボード側の「閉じる」ボタンで閉じたときは、入力欄が選ばれたままのことがあるため）
+  function kbOpen() {
+    const vv = window.visualViewport;
+    if (vv && window.innerHeight - vv.height > 120) return true;
+    if (vv && S.kbSeen) return false;            // 一度でもキーボードで縮んだのを見ていれば、高さだけで判断
+    return !S.kbHidden && !!document.activeElement && /^(g-in|answer)$/.test(document.activeElement.id || "");
+  }
   function kbButton(inputId) {
     if (!isTouch()) return null;
     return h("button", { class: "small kbbtn", id: "kb-btn", "data-for": inputId, onclick: () => {
       const inp = document.getElementById(inputId); if (!inp) return;
-      // ボタンを押した瞬間に入力欄から外れることがあるので、直前まで入力中だったかも見る
-      const open = document.activeElement === inp || Date.now() - (S.kbBlurAt || 0) < 500;
-      if (open) { S.kbHidden = true; inp.blur(); } else { S.kbHidden = false; inp.focus(); }
-      kbLabel();
-    } }, S.kbHidden ? "⌨ キーボードを出す" : "⌨ キーボードをしまう");
+      // ボタンを押した瞬間に入力欄から外れることがあるので、直前まで出ていたかも見る
+      const open = kbOpen() || Date.now() - (S.kbBlurAt || 0) < 500 && S.kbWasOpen;
+      if (open) { S.kbHidden = true; inp.blur(); }
+      else { S.kbHidden = false; if (document.activeElement === inp) inp.blur(); inp.focus(); }   // 選ばれたまま閉じていたときは、選び直して出す
+      kbLabel(!open);
+    } }, kbOpen() ? "⌨ キーボードをしまう" : "⌨ キーボードを出す");
   }
-  function kbLabel() { const b = document.getElementById("kb-btn"); if (b) b.textContent = S.kbHidden ? "⌨ キーボードを出す" : "⌨ キーボードをしまう"; }
+  function kbLabel(force) {
+    const b = document.getElementById("kb-btn"); if (!b) return;
+    const open = typeof force === "boolean" ? force : kbOpen();
+    b.textContent = open ? "⌨ キーボードをしまう" : "⌨ キーボードを出す";
+  }
   function kbWatch(inp) {
     if (inp.dataset.kbw) return; inp.dataset.kbw = "1";
-    inp.addEventListener("focus", () => { S.kbHidden = false; kbLabel(); });
-    inp.addEventListener("blur", () => { S.kbBlurAt = Date.now(); setTimeout(() => { if (document.activeElement !== inp) { S.kbHidden = true; kbLabel(); } }, 600); });
+    inp.addEventListener("focus", () => { S.kbHidden = false; setTimeout(kbLabel, 400); });
+    inp.addEventListener("blur", () => { S.kbBlurAt = Date.now(); S.kbWasOpen = kbOpen(); setTimeout(kbLabel, 400); });
+  }
+  // キーボードの出し入れ（キーボード側の閉じるボタンも含む）に合わせて、ボタンの表示と状態をそろえる
+  function kbSync() {
+    const vv = window.visualViewport; if (!vv) return;
+    const open = window.innerHeight - vv.height > 120;
+    if (open) S.kbSeen = true;
+    const sc = document.body.dataset.screen;
+    if (sc === "test" || sc === "game") { if (S.kbSeen) S.kbHidden = !open; kbLabel(); }
   }
 
   function startSession(kind) {
@@ -581,6 +602,7 @@ window.checkUpdate = function (busy) {
     document.documentElement.classList.toggle("short", hh < 620);
     // キーボードをしまって広く見えているときは、大きく表示する
     document.documentElement.classList.toggle("roomy", hh >= 620 && window.innerWidth >= 700);
+    if (typeof kbSync === "function") kbSync();
     const sc = document.body.dataset.screen;
     if ((sc === "test" || sc === "game") && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0);
   }
