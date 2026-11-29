@@ -168,7 +168,7 @@ body[data-screen=game] header.top, body[data-screen=game] .foot { display: none;
 .study3 button { display: flex; flex-direction: column; align-items: flex-start; gap: 0; text-align: left; padding: 10px 12px; min-width: 0; }
 .study3 button b { font-size: 16px; white-space: nowrap; }
 .study3 button .muted { font-size: 12px; line-height: 1.4; }
-@media (min-width: 760px) {
+@media (orientation: landscape) and (min-width: 560px) {
   body[data-screen=home] .wrap { max-width: 960px; }
   .home { grid-template-columns: 1fr 1fr; }
 }
@@ -187,12 +187,12 @@ body[data-screen=game] .q.game { padding: 14px 16px; gap: 8px; }
 .study3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .study3 button.gamebtn { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 0; padding: 10px 12px; }
 .study3 button.gamebtn .muted { flex-basis: auto; }
-@media (min-width: 760px) { .home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (orientation: landscape) and (min-width: 560px) { .home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 /* ---- チャレンジ表示・横向きで1画面に収める ---- */
 .ctitle { font-size: 19px; }
 .chip.left { background: var(--accent); color: var(--accent-ink); }
 body[data-screen=home] header.top { display: none; }
-@media (min-width: 760px), (orientation: landscape) and (min-width: 560px) {
+@media (orientation: landscape) and (min-width: 560px) {
   body[data-screen=home] .wrap { max-width: 960px; }
   .home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
