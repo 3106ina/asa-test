@@ -14,7 +14,7 @@
 <title>朝の英単語テスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <div class="wrap">
@@ -26,7 +26,7 @@
 </div>
 <script>
 // 新しい版が出ていたら読み込み直す（端末に古いページが残っていても、すぐ新しくなるように）
-window.APP_VER = "18";
+window.APP_VER = "19";
 window.checkUpdate = function (busy) {
   if (busy && busy()) return;
   fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -119,7 +119,8 @@ window.checkUpdate = function (busy) {
     document.body.dataset.screen = (S.session && !S.session.done) ? "test" : S.view === "game" ? (S.game && S.game.running ? "game" : "gamemenu") : S.view ? "drill" : S.session ? "result" : "home";
     renderFoot();
     const inp = document.getElementById("answer");
-    if (inp) { inp.focus(); const L = inp.value.length; try { inp.setSelectionRange(L, L); } catch (e) {} }
+    if (inp) kbWatch(inp);
+    if (inp && !S.kbHidden) { inp.focus(); const L = inp.value.length; try { inp.setSelectionRange(L, L); } catch (e) {} }
   }
   const verTag = () => h("span", { class: "ver", text: "ver." + window.APP_VER });
   function renderFoot() {
@@ -277,7 +278,7 @@ window.checkUpdate = function (busy) {
           h("button", { class: "small", onclick: () => { stopGame(); S.game = null; S.view = null; render(); window.scrollTo(0, 0); } }, "やめる"),
           h("span", { class: "gstat" }, "のこり ", h("b", { id: "g-time", text: g.left })), h("span", { class: "gstat" }, h("b", { id: "g-score", text: g.score }), " 点"),
           h("span", { class: "gstat", id: "g-combo", text: g.combo > 1 ? g.combo + " コンボ" : "" }),
-          h("button", { class: "small", onclick: passWord }, "パス")),
+          kbButton("g-in"), h("button", { class: "small", onclick: passWord }, "パス")),
         h("div", { class: "gbar" }, h("i", { id: "g-bar", style: "width:" + (g.left / GAME_SEC * 100) + "%" })),
         h("div", { class: "card q game" },
           h("div", { class: "row spread" }, h("span", { class: "tag", text: GSRC[g.src] }), h("span", { class: "no", id: "g-no", text: g.counting ? "" : "No." + g.cur.no })),
@@ -306,6 +307,7 @@ window.checkUpdate = function (busy) {
 
   const COUNT_SEC = 5;
   function startGame(src) {
+    S.kbHidden = false;
     stopGame();
     const pool = gamePool(src); if (!pool.length) return;
     const g = S.game = { src, pool, queue: A.shuffle(pool, Math.random), before: readiness().pct,
@@ -314,7 +316,7 @@ window.checkUpdate = function (busy) {
     g.cur = g.queue.shift();
     render();   // まずはカウントダウン画面（入力欄はここで一度だけ作る）
     const inp = document.getElementById("g-in");
-    if (inp) { inp.addEventListener("input", onType); inp.addEventListener("keydown", e => { if (e.key === "Escape") passWord(); }); inp.focus(); }
+    if (inp) { inp.addEventListener("input", onType); inp.addEventListener("keydown", e => { if (e.key === "Escape") passWord(); }); kbWatch(inp); if (!S.kbHidden) inp.focus(); }
     g.timer = setInterval(tick, 200);
   }
   function gset(id, t) { const el = document.getElementById(id); if (el) el.textContent = t; }
@@ -343,7 +345,7 @@ window.checkUpdate = function (busy) {
   function showWord() {
     const g = S.game; g.shownAt = Date.now();
     gset("g-ja", g.cur.ja); gset("g-no", "No." + g.cur.no); gset("g-score", g.score); gset("g-combo", g.combo > 1 ? g.combo + " コンボ" : "");
-    const inp = document.getElementById("g-in"); if (inp) { inp.value = ""; inp.focus(); }
+    const inp = document.getElementById("g-in"); if (inp) { inp.value = ""; if (!S.kbHidden) inp.focus(); }
     showTyped("");
   }
   function showTyped(raw) {
@@ -436,7 +438,27 @@ window.checkUpdate = function (busy) {
       h("p", { class: "muted small", text: r.pct >= 90 ? "次のテストの単語は、ほとんど書けそう！" : "タイピングゲームで練習すると上がるよ。" }));
   }
 
+  // ---------- 画面キーボードを出す・しまうボタン（タッチ画面の端末だけ） ----------
+  const isTouch = () => { try { return window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window; } catch (e) { return false; } };
+  function kbButton(inputId) {
+    if (!isTouch()) return null;
+    return h("button", { class: "small kbbtn", id: "kb-btn", "data-for": inputId, onclick: () => {
+      const inp = document.getElementById(inputId); if (!inp) return;
+      // ボタンを押した瞬間に入力欄から外れることがあるので、直前まで入力中だったかも見る
+      const open = document.activeElement === inp || Date.now() - (S.kbBlurAt || 0) < 500;
+      if (open) { S.kbHidden = true; inp.blur(); } else { S.kbHidden = false; inp.focus(); }
+      kbLabel();
+    } }, S.kbHidden ? "⌨ キーボードを出す" : "⌨ キーボードをしまう");
+  }
+  function kbLabel() { const b = document.getElementById("kb-btn"); if (b) b.textContent = S.kbHidden ? "⌨ キーボードを出す" : "⌨ キーボードをしまう"; }
+  function kbWatch(inp) {
+    if (inp.dataset.kbw) return; inp.dataset.kbw = "1";
+    inp.addEventListener("focus", () => { S.kbHidden = false; kbLabel(); });
+    inp.addEventListener("blur", () => { S.kbBlurAt = Date.now(); setTimeout(() => { if (document.activeElement !== inp) { S.kbHidden = true; kbLabel(); } }, 600); });
+  }
+
   function startSession(kind) {
+    S.kbHidden = false;
     stopGame(); S.game = null; S.view = null;
     if (kind === "daily" && triesLeft() === 0) kind = "practice";
     if (kind === "prep") {
@@ -477,7 +499,7 @@ window.checkUpdate = function (busy) {
         hint ? h("div", { class: "hint", text: hint }) : null,
         input),
       h("div", { class: "row spread" },
-        h("button", { onclick: prev, disabled: s.idx === 0 }, "← 前へ"),
+        h("div", { class: "row" }, h("button", { onclick: prev, disabled: s.idx === 0 }, "← 前へ"), kbButton("answer")),
         h("div", { class: "row" },
           h("button", { onclick: () => { s.answers[s.idx] = ""; next(true); } }, "わからない"),
           h("button", { class: "primary", onclick: () => next() }, last ? "採点する" : "次へ →")))

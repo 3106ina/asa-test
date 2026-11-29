@@ -358,3 +358,6 @@ body[data-screen=test] .q { padding: 20px 22px; gap: 14px; }
   .q.game .gtyped { font-size: 22px; }
   .q.game .answer { font-size: 18px; padding: 5px 10px; }
 }
+.kbbtn { white-space: nowrap; }
+@media (max-width: 520px) { .kbbtn { font-size: 12px; padding: 6px 8px; } }
+.gtop { flex-wrap: wrap; }
