@@ -24,6 +24,21 @@
   <main id="main"><div class="card"><p class="muted">読み込んでいます…</p></div></main>
   <footer class="foot" id="foot"></footer>
 </div>
+<script>
+// 新しい版が出ていたら読み込み直す（端末に古いページが残っていても、すぐ新しくなるように）
+window.APP_VER = "14";
+window.checkUpdate = function (busy) {
+  if (busy && busy()) return;
+  fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !j.v || j.v === window.APP_VER) return;
+    if (busy && busy()) return;
+    var tried = ""; try { tried = sessionStorage.getItem("asa-upd") || ""; } catch (e) {}
+    if (tried === j.v) return;   // 読み込み直しても変わらないときは、くり返さない
+    try { sessionStorage.setItem("asa-upd", j.v); } catch (e) {}
+    location.replace(location.pathname + "?v=" + encodeURIComponent(j.v) + location.hash);
+  }).catch(function () {});
+};
+</script>
 <script src="words.js?v=4"></script>
 <script src="core.js?v=9"></script>
 <script>
@@ -514,6 +529,8 @@
   load();
   render();
   sync();
+  window.checkUpdate(() => (S.session && !S.session.done) || (S.game && S.game.running));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") window.checkUpdate(() => (S.session && !S.session.done) || (S.game && S.game.running)); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && (!S.session || S.session.done)) sync(); });
 })();
 </script>

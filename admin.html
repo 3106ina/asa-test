@@ -27,6 +27,21 @@
   <footer class="foot" id="foot"></footer>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// 新しい版が出ていたら読み込み直す（端末に古いページが残っていても、すぐ新しくなるように）
+window.APP_VER = "14";
+window.checkUpdate = function (busy) {
+  if (busy && busy()) return;
+  fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !j.v || j.v === window.APP_VER) return;
+    if (busy && busy()) return;
+    var tried = ""; try { tried = sessionStorage.getItem("asa-upd") || ""; } catch (e) {}
+    if (tried === j.v) return;   // 読み込み直しても変わらないときは、くり返さない
+    try { sessionStorage.setItem("asa-upd", j.v); } catch (e) {}
+    location.replace(location.pathname + "?v=" + encodeURIComponent(j.v) + location.hash);
+  }).catch(function () {});
+};
+</script>
 <script src="words.js?v=4"></script>
 <script src="core.js?v=9"></script>
 <script>
@@ -396,6 +411,8 @@
   render();
   reload();
   // ほかのタブや端末で変わった設定・新しい記録を、画面に戻ったときに読み込み直す
+  window.checkUpdate(null);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") window.checkUpdate(null); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.repo && !S.loading) reload(); });
 })();
 </script>
