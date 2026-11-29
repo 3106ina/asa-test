@@ -415,3 +415,16 @@ html.roomy .gtop .gstat { font-size: 20px; }
 html.roomy .gtop .gstat b { font-size: 38px; }
 html.roomy .gtop button.small { font-size: 18px; padding: 10px 20px; }
 html.roomy .gbar { height: 12px; border-radius: 6px; }
+/* ---- 受験者ページ全体の統一（html[data-screen] は受験者ページだけ） ---- */
+html[data-screen] header.top { display: none; }                   /* 見出しは各カードのタイトルに入れる */
+html[data-screen] .foot { align-items: center; text-align: center; }
+html[data-screen=drill] .wrap, html[data-screen=result] .wrap { padding-top: max(16px, env(safe-area-inset-top, 0px)); }
+html[data-screen=drill] .wrap, html[data-screen=result] .wrap { max-width: 760px; }
+@media (min-height: 760px) and (min-width: 600px) {
+  html[data-screen] .card h2 { font-size: 20px; }
+  html[data-screen] .home .ctitle { font-size: 24px; }
+  html[data-screen] .card .muted { font-size: 15px; }
+  html[data-screen] .card .muted.small, html[data-screen] .study3 .muted, html[data-screen] .gpickbtn .muted { font-size: 13px; }
+}
+/* 「もどる」ボタンはどの画面でも同じ形に */
+button.back { font-size: 16px; padding: 10px 18px; font-weight: 500; }

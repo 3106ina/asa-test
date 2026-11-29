@@ -14,7 +14,7 @@
 <title>朝の英単語テスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 <div class="wrap">
@@ -26,7 +26,7 @@
 </div>
 <script>
 // 新しい版が出ていたら読み込み直す（端末に古いページが残っていても、すぐ新しくなるように）
-window.APP_VER = "23";
+window.APP_VER = "24";
 window.checkUpdate = function (busy) {
   if (busy && busy()) return;
   fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -105,7 +105,7 @@ window.checkUpdate = function (busy) {
 
   // ---------- 画面 ----------
   function render() {
-    document.getElementById("today-label").textContent = A.jaDate(A.todayStr()) + " の朝";
+    document.getElementById("today-label").textContent = A.jaDate(A.todayStr()) + "の朝";
     let v;
     if (S.session && !S.session.done) v = viewQuestion();
     else if (S.session && S.session.done) v = viewResult();
@@ -173,7 +173,7 @@ window.checkUpdate = function (busy) {
         e ? h("small", { text: e.best.s + "/" + e.best.t }) : null,
         e && e.earned ? h("em", { text: A.yen(e.earned) }) : null));
     }
-    const back = h("button", { onclick: () => { S.view = null; render(); window.scrollTo(0, 0); } }, "← もどる");
+    const back = h("button", { class: "back", onclick: () => { S.view = null; render(); window.scrollTo(0, 0); } }, "← もどる");
     return [
       h("div", { class: "row spread" }, back,
         h("div", { class: "row" }, h("button", { class: "small", onclick: () => { S.monthOff = off - 1; render(); } }, "← 前の月"),
@@ -222,7 +222,7 @@ window.checkUpdate = function (busy) {
   }
   function viewDrill() {
     const kind = S.view, d = drillWords(kind), c = cfg();
-    const back = h("button", { onclick: () => { S.view = null; render(); window.scrollTo(0, 0); } }, "← もどる");
+    const back = h("button", { class: "back", onclick: () => { S.view = null; render(); window.scrollTo(0, 0); } }, "← もどる");
     return [
       h("div", { class: "row spread" }, back, h("span", { class: "chip", text: "今の範囲 No." + c.start + "〜" + c.end })),
       h("div", { class: "card" },
@@ -251,7 +251,7 @@ window.checkUpdate = function (busy) {
   function stopGame() { if (S.game && S.game.timer) clearInterval(S.game.timer); if (S.game) S.game.running = false; }
 
   function viewGame() {
-    const g = S.game, back = h("button", { onclick: () => { stopGame(); S.game = null; S.view = null; render(); window.scrollTo(0, 0); } }, "← もどる");
+    const g = S.game, back = h("button", { class: "back", onclick: () => { stopGame(); S.game = null; S.view = null; render(); window.scrollTo(0, 0); } }, "← もどる");
     if (!g) {
       const best = bestScores();
       const SUB = { pre: "これから出る単語", rev: "前に間違えた単語", mix: "予習と苦手をまぜて" };
@@ -291,13 +291,13 @@ window.checkUpdate = function (busy) {
     const missed = [...g.missed.values()];
     return [h("div", { class: "row spread" }, back, h("span", { class: "chip", text: "ためし中" })),
       h("div", { class: "card" },
-        h("span", { class: "label", text: "タイピングゲーム（" + GSRC[g.src] + "）の結果" }),
+        h("h2", { text: "タイピングゲーム（" + GSRC[g.src] + "）の結果" }),
         h("div", { class: "score" }, h("b", { text: g.score }), h("span", { text: "点" })),
         isBest ? h("p", { class: "status ok", text: "ベスト記録を更新！" }) : h("p", { class: "muted", text: "ベスト " + (best[g.src] || 0) + "点" }),
         g.after != null ? h("p", { class: g.after > g.before ? "status ok" : "muted", text: "テストへの準備完了指数 " + g.before + "% → " + g.after + "%" + (g.after > g.before ? "  アップ！" : "") }) : null,
         h("div", { class: "tiles" },
           h("div", { class: "tile" }, h("span", { class: "label", text: "打てた単語" }), h("b", { text: g.correct }), h("span", { class: "muted", text: "語" })),
-          h("div", { class: "tile" }, h("span", { class: "label", text: "最高コンボ" }), h("b", { text: g.maxCombo })),
+          h("div", { class: "tile" }, h("span", { class: "label", text: "最高コンボ" }), h("b", { text: g.maxCombo }), h("span", { class: "muted", text: "コンボ" })),
           h("div", { class: "tile" }, h("span", { class: "label", text: "パス" }), h("b", { text: g.passes }), h("span", { class: "muted", text: "回" }))),
         h("div", { class: "row" }, h("button", { class: "primary", onclick: () => startGame(g.src) }, "もう一回"), h("button", { onclick: () => { S.game = null; render(); } }, "ほかの単語で"))),
       missed.length ? h("div", { class: "card" }, h("h2", { text: "パスした単語" }),
@@ -569,8 +569,9 @@ window.checkUpdate = function (busy) {
     const s = S.session;
     const msg = s.score === s.items.length ? "全問正解！" : s.score >= s.items.length * 0.8 ? "よくできました。" : "間違えた単語を見直しておこう。";
     return [
+      h("div", { class: "row spread" }, h("button", { class: "back", onclick: () => { S.session = null; render(); window.scrollTo(0, 0); } }, "← ホームへ")),
       h("div", { class: "card" },
-        h("div", { class: "row spread" }, h("span", { class: "label", text: s.kind === "prep" ? "練習の結果（記録されません）" : s.kind === "practice" ? "練習の結果" : challengeTitle() + " の結果" }),
+        h("div", { class: "row spread" }, h("h2", { text: s.kind === "prep" ? "練習の結果（記録されません）" : s.kind === "practice" ? "練習の結果" : challengeTitle() + "の結果" }),
           s.kind !== "daily" ? null : h("span", { class: "chip", text: triesLeft() ? "のこり " + triesLeft() + " 回" : "今日はおしまい" })),
         h("div", { class: "score" }, h("b", { text: s.score }), h("span", { text: "/ " + s.items.length })),
         h("p", { text: msg }),
@@ -583,7 +584,7 @@ window.checkUpdate = function (busy) {
             h("div", { class: "row" }, h("span", { class: "en", text: g.en }), h("span", { class: "no", text: "No." + g.no })),
             h("div", { class: "muted", text: g.ja }),
             !g.ok ? h("div", null, g.answer ? h("span", { class: "yours", text: g.answer }) : h("span", { class: "muted", text: "（未回答）" })) : null))))),
-      h("button", { class: "primary big", onclick: () => { S.session = null; render(); } }, "終わる")
+      h("button", { class: "primary big", onclick: () => { S.session = null; render(); window.scrollTo(0, 0); } }, "ホームへもどる")
     ];
   }
 
