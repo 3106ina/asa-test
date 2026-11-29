@@ -309,3 +309,11 @@ body[data-screen=gamemenu] .foot { align-items: center; text-align: center; }
   .gpickbtn .gname .muted { display: none; }
   .home .prepbtn { padding: 4px 12px; }
 }
+/* ---- 予習・復習の単語一覧 ---- */
+ol.wlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+ol.wlist li { display: grid; grid-template-columns: 64px minmax(0, 1.1fr) minmax(0, 1fr); gap: 2px 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
+ol.wlist li:first-child { border-top: 0; }
+ol.wlist .en { font-size: 22px; font-weight: 600; }
+ol.wlist .ja { font-size: 16px; }
+ol.wlist .prev { grid-column: 2 / -1; font-size: 13px; color: var(--muted); }
+@media (max-width: 480px) { ol.wlist li { grid-template-columns: 56px minmax(0, 1fr); } ol.wlist .ja { grid-column: 2; } }

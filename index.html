@@ -14,7 +14,7 @@
 <title>朝の英単語テスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <div class="wrap">
@@ -26,7 +26,7 @@
 </div>
 <script>
 // 新しい版が出ていたら読み込み直す（端末に古いページが残っていても、すぐ新しくなるように）
-window.APP_VER = "16";
+window.APP_VER = "17";
 window.checkUpdate = function (busy) {
   if (busy && busy()) return;
   fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -193,13 +193,13 @@ window.checkUpdate = function (busy) {
     return m + "月" + d + "日の" + (p > 0 ? p + "円" : "") + "チャレンジ";
   }
 
-  // ---------- 予習・復習の問題集（テスト中は開けない） ----------
+  // ---------- 予習・復習の単語一覧（答えは最初から表示。テスト中は開けない） ----------
   function studyCard() {
     return h("div", { class: "card" },
       h("div", { class: "row spread" }, h("h2", { text: "練習" }), h("span", { class: "muted small", text: "テスト中は使えません" })),
       h("div", { class: "study3" },
-        h("button", { onclick: () => openDrill("pre") }, h("b", { text: "予習問題集" }), h("span", { class: "muted", text: "これから出る単語" })),
-        h("button", { onclick: () => openDrill("rev") }, h("b", { text: "復習問題集" }), h("span", { class: "muted", text: "前に間違えた単語" })),
+        h("button", { onclick: () => openDrill("pre") }, h("b", { text: "予習単語一覧" }), h("span", { class: "muted", text: "これから出る単語" })),
+        h("button", { onclick: () => openDrill("rev") }, h("b", { text: "復習単語一覧" }), h("span", { class: "muted", text: "前に間違えた単語" })),
         h("button", { class: "gamebtn", onclick: openGame }, h("b", { text: "タイピング" }), h("span", { class: "muted", text: "ゲーム（ためし中）" }))));
   }
   function openDrill(kind) { if (S.session && !S.session.done) return; S.view = kind; S.showAll = false; render(); window.scrollTo(0, 0); }
@@ -225,17 +225,13 @@ window.checkUpdate = function (busy) {
     return [
       h("div", { class: "row spread" }, back, h("span", { class: "chip", text: "今の範囲 No." + c.start + "〜" + c.end })),
       h("div", { class: "card" },
-        h("div", { class: "row spread" }, h("h2", { text: kind === "pre" ? "予習問題集" : "復習問題集" }), h("span", { class: "muted", text: d.items.length + "語" })),
+        h("div", { class: "row spread" }, h("h2", { text: kind === "pre" ? "予習単語一覧" : "復習単語一覧" }), h("span", { class: "muted", text: d.items.length + "語" })),
         h("p", { class: "muted", text: d.note }),
-        d.items.length ? h("p", { text: "日本語を見て、英語のつづりを考えてから「答え」を押そう。紙に書いてみるのもおすすめ。" }) : null,
-        d.items.length ? h("div", { class: "row" }, h("button", { onclick: () => { S.showAll = !S.showAll; render(); } }, S.showAll ? "答えを全部かくす" : "答えを全部見る")) : null,
-        d.items.length ? h("ol", { class: "drill" }, d.items.map(x => h("li", null,
-          h("div", { class: "row spread" }, h("span", { class: "ja", text: x.w.ja }), h("span", { class: "no", text: "No." + x.w.no })),
-          h("div", { class: "hint", text: A.hintText(x.w.en, c.hint === "none" ? "first-len" : c.hint) || "" }),
-          h("details", { open: S.showAll },
-            h("summary", null, "答え"),
-            h("div", { class: "en", text: x.w.en }),
-            x.yours !== undefined ? h("div", { class: "muted" }, "前の答え：", x.yours ? h("span", { class: "yours", text: x.yours }) : "（未回答）") : null)))) :
+        d.items.length ? h("ol", { class: "wlist" }, d.items.map(x => h("li", null,
+          h("span", { class: "no", text: "No." + x.w.no }),
+          h("span", { class: "en", text: x.w.en }),
+          h("span", { class: "ja", text: x.w.ja }),
+          x.yours !== undefined ? h("span", { class: "prev" }, "前の答え ", x.yours ? h("span", { class: "yours", text: x.yours }) : h("span", { class: "muted", text: "（未回答）" })) : null))) :
           h("p", { class: "status ok", text: kind === "pre" ? "予習する単語はありません。" : "復習する単語はありません。この調子！" }))
     ];
   }
