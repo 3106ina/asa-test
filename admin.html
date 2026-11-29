@@ -28,7 +28,7 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="words.js?v=4"></script>
-<script src="core.js?v=8"></script>
+<script src="core.js?v=9"></script>
 <script>
 (function () {
   "use strict";
@@ -280,7 +280,7 @@
       h("p", { class: "muted", text: "単語は全 " + A.WORDS.length + " 語。No.1〜199 は身近な基本語、No.200〜983 は基礎（A1）、No.984〜 は発展（A2）です。" }),
       h("div", { class: "row" }, f("cfg-start", "はじめ No.", c.start), h("span", { text: "〜" }), f("cfg-end", "おわり No.", c.end)),
       h("div", { class: "row" }, f("cfg-step", "ボタンで広げる語数", step, { max: "200" })),
-      h("div", { class: "row" }, f("cfg-tries", "1日のチャレンジ回数", c.tries || 1, { max: "10" }), f("cfg-prize", "チャレンジの金額（円）", c.prize == null ? 100 : c.prize, { min: "0", max: "100000" }), f("cfg-pass", "合格ライン（点以上）", c.pass || 8, { max: "30" })),
+      h("div", { class: "row" }, f("cfg-tries", "1日のチャレンジ回数", c.tries || 1, { max: "10" }), f("cfg-prize", "チャレンジの金額（円）", c.prize == null ? 100 : c.prize, { min: "0", max: "100000" }), f("cfg-pass", "合格ライン（点以上）", c.pass || 10, { max: "30" })),
       h("p", { class: "muted", text: "合格ライン以上の点を取った日に、金額を1回分かせぎます（1日に何回チャレンジしても1日1回まで）。かせいだ金額は毎月1日に0円から数え直します。" }),
       h("div", { class: "row" }, f("cfg-new", "今の範囲から（問）", c.newCount, { max: "20" }), f("cfg-rev", "復習（問）", c.reviewCount, { max: "20" })),
       h("label", { class: "field", for: "cfg-hint" }, h("span", { class: "label", text: "ヒント" }),
