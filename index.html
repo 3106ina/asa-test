@@ -14,7 +14,7 @@
 <title>朝の英単語テスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <div class="wrap">
@@ -26,7 +26,7 @@
 </div>
 <script>
 // 新しい版が出ていたら読み込み直す（端末に古いページが残っていても、すぐ新しくなるように）
-window.APP_VER = "14";
+window.APP_VER = "15";
 window.checkUpdate = function (busy) {
   if (busy && busy()) return;
   fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -121,11 +121,12 @@ window.checkUpdate = function (busy) {
     const inp = document.getElementById("answer");
     if (inp) { inp.focus(); const L = inp.value.length; try { inp.setSelectionRange(L, L); } catch (e) {} }
   }
+  const verTag = () => h("span", { class: "ver", text: "ver." + window.APP_VER });
   function renderFoot() {
     const f = document.getElementById("foot");
-    if (!S.repo) { f.replaceChildren(h("span", { class: "sync", text: "記録が保護者の方に届きません。受験者用の QR コードから開き直してください。" })); return; }
+    if (!S.repo) { f.replaceChildren(verTag(), h("span", { class: "sync", text: "記録が保護者の方に届きません。受験者用の QR コードから開き直してください。" })); return; }
     const color = { ok: "var(--ok)", err: "var(--ng)", busy: "var(--sun)" }[S.sync.state] || "var(--line)";
-    f.replaceChildren(h("span", { class: "sync", style: "--c:" + color, text: S.sync.msg || "記録の連動：設定済み" }));
+    f.replaceChildren(verTag(), h("span", { class: "sync", style: "--c:" + color, text: S.sync.msg || "記録の連動：設定済み" }));
   }
 
   function viewStart() {

@@ -261,3 +261,4 @@ body[data-screen=home] .foot { align-items: center; text-align: center; }
   .study3 button { padding: 16px 12px; }
   .study3 button .muted { font-size: 12px; white-space: nowrap; }
 }
+.ver { font-size: 11px; color: var(--muted); opacity: .7; font-family: var(--font-en); }
