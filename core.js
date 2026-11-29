@@ -7,7 +7,7 @@
   const DATA_REPO = "3106ina/asa-test-data";
   const API = "https://api.github.com/repos/" + DATA_REPO + "/contents/";
   const LIST_ID = window.LIST_ID || "default";
-  const BASE_CFG = Object.assign({ start: 1, end: 100, newCount: 7, reviewCount: 3, hint: "first-len", autoExpand: true, expandStep: 50 }, window.SETTINGS || {});
+  const BASE_CFG = Object.assign({ start: 1, end: 100, newCount: 7, reviewCount: 3, hint: "first-len", autoExpand: true, expandStep: 50, tries: 1, prize: 100 }, window.SETTINGS || {});
   delete BASE_CFG.version;
 
   const WORDS = (Array.isArray(window.WORDS) ? window.WORDS : [])

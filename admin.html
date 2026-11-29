@@ -9,7 +9,7 @@
 <title>朝テスト 管理</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div class="wrap">
@@ -28,7 +28,7 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="words.js?v=4"></script>
-<script src="core.js?v=6"></script>
+<script src="core.js?v=7"></script>
 <script>
 (function () {
   "use strict";
@@ -111,7 +111,9 @@
     const cnt = { m: 0, l: 0, f: 0 };
     for (const w of inRange) { const s = st.get(w.no); if (!s) cnt.f++; else if (A.mastered(s)) cnt.m++; else cnt.l++; }
     let mAll = 0; for (const w of A.WORDS) if (A.mastered(st.get(w.no))) mAll++;
-    return { st, dailies, streak, avg, weak, inRange, cnt, todayDone: dailies.find(r => r.d === today), mAll };
+    const todays = dailies.filter(r => r.d === today);
+    const todayDone = todays.length ? todays.reduce((a, b) => (b.s / b.t > a.s / a.t ? b : a)) : null;
+    return { st, dailies, streak, avg, weak, inRange, cnt, todayDone, todayCount: todays.length, mAll };
   }
   function viewSummary() {
     const c = S.cfg, x = computed(), tot = x.inRange.length || 1, ex = A.expandCheck(c, S.results);
@@ -120,8 +122,9 @@
       "今の範囲を全部出題し、8割を覚えたら、ここで「広げどき」をお知らせします（今 " + Math.round(ex.ratio * 100) + "%）。";
     return [
       h("div", { class: "card" },
-        h("span", { class: "label", text: A.jaDate(A.todayStr()) + " の朝テスト" }),
-        x.todayDone ? h("div", { class: "score" }, h("b", { text: x.todayDone.s }), h("span", { text: "/ " + x.todayDone.t })) : h("p", { class: "status err", text: "まだ受けていません" })),
+        h("div", { class: "row spread" }, h("span", { class: "label", text: A.jaDate(A.todayStr()) + " の" + (Number(c.prize) > 0 ? c.prize + "円" : "") + "チャレンジ" }),
+          h("span", { class: "chip", text: x.todayCount + " / " + (c.tries || 1) + " 回" })),
+        x.todayDone ? h("div", { class: "score" }, h("b", { text: x.todayDone.s }), h("span", { text: "/ " + x.todayDone.t }), x.todayCount > 1 ? h("span", { class: "muted", text: "（" + x.todayCount + "回のうち最高）" }) : null) : h("p", { class: "status err", text: "まだ受けていません" })),
       h("div", { class: "tiles" },
         h("div", { class: "tile" }, h("span", { class: "label", text: "連続日数" }), h("b", { text: x.streak }), h("span", { class: "muted", text: "日" })),
         h("div", { class: "tile" }, h("span", { class: "label", text: "最近7回の平均" }), h("b", { text: x.avg }), h("span", { class: "muted", text: "/ 10点" })),
@@ -261,6 +264,7 @@
       h("p", { class: "muted", text: "単語は全 " + A.WORDS.length + " 語。No.1〜199 は身近な基本語、No.200〜983 は基礎（A1）、No.984〜 は発展（A2）です。" }),
       h("div", { class: "row" }, f("cfg-start", "はじめ No.", c.start), h("span", { text: "〜" }), f("cfg-end", "おわり No.", c.end)),
       h("div", { class: "row" }, f("cfg-step", "ボタンで広げる語数", step, { max: "200" })),
+      h("div", { class: "row" }, f("cfg-tries", "1日のチャレンジ回数", c.tries || 1, { max: "10" }), f("cfg-prize", "チャレンジの金額（円）", c.prize == null ? 100 : c.prize, { min: "0", max: "100000" })),
       h("div", { class: "row" }, f("cfg-new", "今の範囲から（問）", c.newCount, { max: "20" }), f("cfg-rev", "復習（問）", c.reviewCount, { max: "20" })),
       h("label", { class: "field", for: "cfg-hint" }, h("span", { class: "label", text: "ヒント" }),
         h("select", { id: "cfg-hint" },
@@ -295,12 +299,15 @@
     const v = id => parseInt(document.getElementById(id).value, 10);
     const c = S.cfg, maxNo = A.WORDS.length ? A.WORDS[A.WORDS.length - 1].no : 1;
     const step = Math.max(1, v("cfg-step") || 50);
+    const tries = v("cfg-tries"), prize = v("cfg-prize");
+    if (!(tries >= 1 && tries <= 10)) { S.msg.cfg = { t: "err", m: "チャレンジ回数は 1〜10 回にしてください。" }; render(); return; }
+    if (!(prize >= 0)) { S.msg.cfg = { t: "err", m: "金額は 0 円以上にしてください（0 にすると金額なしの「チャレンジ」になります）。" }; render(); return; }
     const start = v("cfg-start"), nc = v("cfg-new"), rc = v("cfg-rev");
     const end = Math.min(v("cfg-end"), maxNo);
     if (!(start >= 1 && start <= maxNo)) { S.msg.cfg = { t: "err", m: "はじめの番号は 1〜" + maxNo + " にしてください。" }; render(); return; }
     if (!(end >= start)) { S.msg.cfg = { t: "err", m: "おわりの番号は、はじめの番号以上にしてください。" }; render(); return; }
     if (!(nc >= 0 && rc >= 0 && nc + rc >= 1 && nc + rc <= 30)) { S.msg.cfg = { t: "err", m: "問題数は合わせて1〜30問にしてください。" }; render(); return; }
-    const next = Object.assign({}, S.cfg, { start, end, newCount: nc, reviewCount: rc, hint: document.getElementById("cfg-hint").value,
+    const next = Object.assign({}, S.cfg, { start, end, tries, prize, newCount: nc, reviewCount: rc, hint: document.getElementById("cfg-hint").value,
       autoExpand: false, expandStep: step, updatedAt: new Date().toISOString() });
     S.msg.cfg = { t: "muted", m: "保存しています…" }; render();
     try { await S.repo.saveConfig(next, "管理者が設定を変更（No." + start + "〜" + end + "）", c.updatedAt); S.cfg = next; S.msg.cfg = { t: "ok", m: "保存しました（No." + start + "〜" + end + "）" }; }

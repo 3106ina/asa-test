@@ -14,7 +14,7 @@
 <title>朝の英単語テスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div class="wrap">
@@ -25,7 +25,7 @@
   <footer class="foot" id="foot"></footer>
 </div>
 <script src="words.js?v=4"></script>
-<script src="core.js?v=6"></script>
+<script src="core.js?v=7"></script>
 <script>
 (function () {
   "use strict";
@@ -115,19 +115,28 @@
   function viewStart() {
     const c = cfg(), today = A.todayStr();
     if (!A.WORDS.length) return [h("div", { class: "card" }, h("h2", { text: "まだ単語が入っていません" }))];
-    const daily = results().find(r => r.d === today && r.k === "daily");
+    const done = todayDailies(), left = triesLeft();
+    const best = done.length ? done.reduce((a, b) => (b.s / b.t > a.s / a.t ? b : a)) : null;
     // スクロールしなくて済むよう、横長の画面では左右2列、縦長でも詰めて並べる
-    const home = main => [h("div", { class: "home" }, main, h("div", { class: "side" }, readyCard(), studyCard()))];
-    if (daily) return home(h("div", { class: "card" },
-      h("span", { class: "label", text: "今日のテストは終わりました" }),
-      h("div", { class: "row" }, h("div", { class: "score" }, h("b", { text: daily.s }), h("span", { text: "/ " + daily.t })),
-        h("p", { class: "muted", text: daily.s === daily.t ? "全問正解！この調子！" : "間違えた単語は、数日のうちにまた出てくるよ。" })),
-      h("button", { onclick: () => startSession("practice") }, "もう一度練習する")));
-    return home(h("div", { class: "card" },
-      h("div", { class: "row spread" }, h("span", { class: "label", text: "今日の " + (c.newCount + c.reviewCount) + "問" }), h("span", { class: "chip", text: "No." + c.start + "〜" + c.end })),
-      h("p", { text: "日本語の意味を見て、英語のつづりを入力しよう。" }),
-      h("p", { class: "mix1" }, "今の範囲から ", h("b", { text: c.newCount }), " 問 ＋ 復習 ", h("b", { text: c.reviewCount }), " 問"),
-      h("button", { class: "primary big", onclick: () => startSession("daily") }, "スタート")));
+    return [h("div", { class: "home" },
+      h("div", { class: "card" },
+        h("div", { class: "row spread" }, h("h2", { class: "ctitle", text: challengeTitle() }),
+          h("span", { class: "chip" + (left ? " left" : ""), text: left ? "のこり " + left + " 回" : "今日はおしまい" })),
+        best ? h("div", { class: "row" }, h("span", { class: "muted", text: done.length > 1 ? "今日の最高" : "今日の結果" }),
+            h("div", { class: "score" }, h("b", { text: best.s }), h("span", { text: "/ " + best.t })),
+            h("span", { class: best.s === best.t ? "status ok" : "muted", text: best.s === best.t ? "全問正解！" : "" })) :
+          h("p", { class: "mix1" }, "日本語を見て英語を入力。No." + c.start + "〜" + c.end + " から ", h("b", { text: c.newCount }), " 問＋復習 ", h("b", { text: c.reviewCount }), " 問"),
+        left ? h("button", { class: "primary big", onclick: () => startSession("daily") }, done.length ? "もう一度チャレンジ" : "スタート") :
+          h("button", { onclick: () => startSession("practice") }, "練習する（途中でやめられます）")),
+      h("div", { class: "side" }, readyCard(), studyCard()))];
+  }
+  // 1日のチャレンジ回数（管理者が設定。ふつうは1回）
+  const triesMax = () => Math.max(1, Number(cfg().tries) || 1);
+  const todayDailies = () => results().filter(r => r.d === A.todayStr() && r.k === "daily");
+  const triesLeft = () => Math.max(0, triesMax() - todayDailies().length);
+  function challengeTitle() {
+    const [, m, d] = A.todayStr().split("-").map(Number), p = Number(cfg().prize);
+    return m + "月" + d + "日の" + (p > 0 ? p + "円" : "") + "チャレンジ";
   }
 
   // ---------- 予習・復習の問題集（テスト中は開けない） ----------
@@ -346,7 +355,7 @@
     return 1 - (1 - base) * (1 - pr);
   }
   function nextTestWords() {
-    const today = A.todayStr(), done = results().some(r => r.d === today && r.k === "daily");
+    const today = A.todayStr(), done = triesLeft() === 0;
     if (!done) return A.pickQuestions(cfg(), results(), today + ":daily:" + results().filter(r => r.d === today).length);
     const t = new Date(); t.setDate(t.getDate() + 1);   // 今日の分が終わっていれば、明日の分の見込み
     return A.pickQuestions(cfg(), results(), A.todayStr(t) + ":daily:0");
@@ -363,7 +372,7 @@
   }
   function readyCard() {
     const r = readiness(); if (!r.n) return null;
-    const done = results().some(x => x.d === A.todayStr() && x.k === "daily"), lv = readyLevel(r.pct);
+    const done = triesLeft() === 0, lv = readyLevel(r.pct);
     return h("div", { class: "card ready" },
       h("div", { class: "row spread" }, h("h2", { text: "テストへの準備完了指数" }), h("span", { class: "muted small", text: done ? "明日のテスト" : "今日のテスト" })),
       h("div", { class: "rrow" }, h("b", { class: "rnum", text: r.pct }), h("span", { class: "rpct", text: "%" }), h("span", { class: "chip", style: "background:" + lv.c + ";color:#fff", text: lv.t }),
@@ -373,6 +382,7 @@
 
   function startSession(kind) {
     stopGame(); S.game = null; S.view = null;
+    if (kind === "daily" && triesLeft() === 0) kind = "practice";
     // 範囲は管理者が決める（自動では広げない）。管理者が広げた直後の最初のテストでお知らせを出す
     let expanded = null;
     if (kind === "daily" && S.store.seenEnd && cfg().end > S.store.seenEnd) expanded = { from: S.store.seenEnd, to: cfg().end };
@@ -393,7 +403,8 @@
     const hint = A.hintText(it.en, c.hint);
     const last = s.idx === s.items.length - 1;
     return [
-      h("div", { class: "row spread" }, h("span", { class: "label", text: "第 " + (s.idx + 1) + " 問 / " + s.items.length }), h("span", { class: "no", text: "No." + it.no })),
+      h("div", { class: "row spread" }, h("span", { class: "label", text: (s.kind === "practice" ? "練習　" : challengeTitle() + "　") + "第 " + (s.idx + 1) + " 問 / " + s.items.length }),
+        s.kind === "practice" ? h("button", { class: "small danger", onclick: quitPractice }, "練習をやめる") : h("span", { class: "no", text: "No." + it.no })),
       h("div", { class: "progress", "aria-hidden": "true" }, s.items.map((_, i) => h("span", { class: i < s.idx ? "done" : i === s.idx ? "now" : "" }))),
       s.expanded && s.idx === 0 ? h("span", { class: "chip", text: "範囲が広がりました！ No." + c.start + "〜" + s.expanded.to }) : null,
       h("div", { class: "card q" },
@@ -408,6 +419,11 @@
           h("button", { class: "primary", onclick: () => next() }, last ? "採点する" : "次へ →")))
     ];
   }
+  function quitPractice() {
+    if (!S.session || S.session.kind !== "practice") return;
+    if (!window.confirm("練習をやめますか？（この練習は記録されません）")) return;
+    S.session = null; render(); window.scrollTo(0, 0);
+  }
   function prev() { const s = S.session; if (s.idx > 0) { s.idx--; render(); } }
   function next(skip) {
     const s = S.session;
@@ -419,7 +435,7 @@
     const s = S.session, today = A.todayStr();
     s.graded = s.items.map((it, i) => ({ no: it.no, en: it.en, ja: it.ja, type: it.type, answer: s.answers[i].trim(), ok: A.isCorrect(it.en, s.answers[i]) }));
     s.score = s.graded.filter(g => g.ok).length;
-    const kind = s.kind === "daily" && results().some(r => r.d === today && r.k === "daily") ? "practice" : s.kind;
+    const kind = s.kind === "daily" && triesLeft() > 0 ? "daily" : "practice";
     results().push({ d: today, k: kind, f: new Date().toISOString(), s: s.score, t: s.graded.length, i: s.graded.map(g => [g.no, g.ok ? 1 : 0, g.answer, g.type === "review" ? "r" : "n"]) });
     // テストで出た単語は、テストの結果のほうを使う（ゲームの練習分はリセット）
     if (S.store.game) for (const g of s.graded) delete S.store.game[g.no];
@@ -434,7 +450,8 @@
     const msg = s.score === s.items.length ? "全問正解！" : s.score >= s.items.length * 0.8 ? "よくできました。" : "間違えた単語を見直しておこう。";
     return [
       h("div", { class: "card" },
-        h("span", { class: "label", text: s.kind === "practice" ? "練習の結果" : "今日の結果" }),
+        h("div", { class: "row spread" }, h("span", { class: "label", text: s.kind === "practice" ? "練習の結果" : challengeTitle() + " の結果" }),
+          s.kind === "practice" ? null : h("span", { class: "chip", text: triesLeft() ? "のこり " + triesLeft() + " 回" : "今日はおしまい" })),
         h("div", { class: "score" }, h("b", { text: s.score }), h("span", { text: "/ " + s.items.length })),
         h("p", { text: msg })),
       h("div", { class: "card" }, h("h2", { text: "答え合わせ" }),

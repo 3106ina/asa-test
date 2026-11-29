@@ -188,3 +188,24 @@ body[data-screen=game] .q.game { padding: 14px 16px; gap: 8px; }
 .study3 button.gamebtn { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 0; padding: 10px 12px; }
 .study3 button.gamebtn .muted { flex-basis: auto; }
 @media (min-width: 760px) { .home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* ---- チャレンジ表示・横向きで1画面に収める ---- */
+.ctitle { font-size: 19px; }
+.chip.left { background: var(--accent); color: var(--accent-ink); }
+body[data-screen=home] header.top { display: none; }
+@media (min-width: 760px), (orientation: landscape) and (min-width: 560px) {
+  body[data-screen=home] .wrap { max-width: 960px; }
+  .home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  body[data-screen=home] .wrap { padding-block: 8px 6px; gap: 6px; }
+  .home, .home .side { gap: 8px; }
+  .home .card { padding: 10px 14px; gap: 6px; }
+  .home h2 { font-size: 15px; }
+  .home .ctitle { font-size: 17px; }
+  .home button.big { padding: 10px 16px; font-size: 18px; }
+  .home .score b { font-size: 34px; }
+  .ready p.small, .home .study3 .muted, .home .card .row.spread .small { display: none; }
+  .ready .rnum { font-size: 28px; }
+  .home .study3 button { padding: 8px 10px; }
+  body[data-screen=home] .foot { font-size: 12px; gap: 0; }
+}
