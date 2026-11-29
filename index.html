@@ -14,7 +14,7 @@
 <title>朝の英単語テスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <div class="wrap">
@@ -26,7 +26,7 @@
 </div>
 <script>
 // 新しい版が出ていたら読み込み直す（端末に古いページが残っていても、すぐ新しくなるように）
-window.APP_VER = "20";
+window.APP_VER = "21";
 window.checkUpdate = function (busy) {
   if (busy && busy()) return;
   fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -577,10 +577,20 @@ window.checkUpdate = function (busy) {
     const st = document.documentElement.style;
     st.setProperty("--vvh", Math.round(hh) + "px");
     st.setProperty("--vvt", Math.round(top) + "px");
+    // キーボードが出て見える高さが低くなったら、詰めた表示に切り替える
+    document.documentElement.classList.toggle("short", hh < 620);
     const sc = document.body.dataset.screen;
     if ((sc === "test" || sc === "game") && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0);
   }
   fitViewport();
+  // テスト・ゲーム中は指での上下スクロールを止める（全部収まっているとき）
+  document.addEventListener("touchmove", e => {
+    const sc = document.body.dataset.screen;
+    if (sc !== "test" && sc !== "game") return;
+    const w = document.querySelector(".wrap");
+    if (w && w.scrollHeight > w.clientHeight + 2) return;   // 収まらない小さな画面だけは動かせるように
+    e.preventDefault();
+  }, { passive: false });
   if (window.visualViewport) { window.visualViewport.addEventListener("resize", fitViewport); window.visualViewport.addEventListener("scroll", fitViewport); }
   window.addEventListener("resize", fitViewport);
   window.checkUpdate(() => (S.session && !S.session.done) || (S.game && S.game.running));

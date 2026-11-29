@@ -371,3 +371,24 @@ body[data-screen=test] .wrap, body[data-screen=game] .wrap {
 @media (orientation: landscape) and (max-height: 600px) {
   body[data-screen=test] .wrap, body[data-screen=game] .wrap { padding-top: max(6px, env(safe-area-inset-top, 0px)); padding-bottom: 6px; }
 }
+/* ---- キーボードが出て見える高さが低いとき（html.short）は詰めた表示に ---- */
+html.short body[data-screen=test] .wrap, html.short body[data-screen=game] .wrap { padding-top: 6px; padding-bottom: 6px; gap: 6px; }
+html.short body[data-screen=test] main, html.short body[data-screen=game] main { gap: 6px; }
+html.short body[data-screen=test] .q { padding: 10px 16px; gap: 6px; }
+html.short body[data-screen=test] .q .meaning { font-size: 24px; line-height: 1.25; }
+html.short body[data-screen=test] .hint { font-size: 18px; }
+html.short body[data-screen=test] .answer { font-size: 22px; padding: 6px 12px; }
+html.short body[data-screen=test] main > .row button { font-size: 14px; padding: 6px 14px; }
+html.short body[data-screen=test] .q .tag { display: none; }
+html.short body[data-screen=test] .label { font-size: 12px; }
+html.short .progress span { height: 5px; }
+html.short body[data-screen=game] .q.game { padding: 8px 14px; gap: 4px; }
+html.short .q.game .meaning { font-size: 24px; }
+html.short .q.game .meaning.gcount { font-size: 44px; }
+html.short .q.game .gtyped { font-size: 24px; }
+html.short .q.game .answer { font-size: 20px; padding: 5px 10px; }
+html.short .q.game .gflash { font-size: 14px; min-height: 1.1em; }
+html.short .gtop .gstat { font-size: 14px; }
+html.short .gtop .gstat b { font-size: 22px; }
+html.short .gtop button.small { font-size: 13px; padding: 5px 10px; }
+html.short .gbar { height: 6px; }
