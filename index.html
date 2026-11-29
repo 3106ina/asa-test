@@ -14,7 +14,7 @@
 <title>朝の英単語テスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div class="wrap">
@@ -32,7 +32,7 @@
   const A = window.Asa, h = A.h;
   const KEY = "asa-eitango-v1:" + A.LIST_ID;   // この端末の記録
   const TOKEN_KEY = "asa-eitango-key";          // 記録用リポジトリの合鍵
-  const S = { session: null, store: null, storageOk: true, repo: null, sync: { state: "off", msg: "" } };
+  const S = { view: null, showAll: false, session: null, store: null, storageOk: true, repo: null, sync: { state: "off", msg: "" } };
 
   // ---------- 合鍵：設定用リンク（#k=...）から受け取る。ホーム画面のアイコンにも残るよう URL はそのままにする ----------
   (function readKey() {
@@ -93,9 +93,10 @@
     let v;
     if (S.session && !S.session.done) v = viewQuestion();
     else if (S.session && S.session.done) v = viewResult();
+    else if (S.view) v = viewDrill();
     else v = viewStart();
     if (!S.storageOk) v.unshift(h("div", { class: "card" }, h("p", { class: "status err", text: "この端末に記録を保存できません。プライベートブラウズをやめるか、ホーム画面のアイコンから開いてください。" })));
-    document.getElementById("main").replaceChildren(...v);
+    document.getElementById("main").replaceChildren(...v.filter(Boolean));
     renderFoot();
     const inp = document.getElementById("answer");
     if (inp) { inp.focus(); const L = inp.value.length; try { inp.setSelectionRange(L, L); } catch (e) {} }
@@ -115,17 +116,65 @@
       h("span", { class: "label", text: "今日のテストは終わりました" }),
       h("div", { class: "score" }, h("b", { text: daily.s }), h("span", { text: "/ " + daily.t })),
       h("p", { class: "muted", text: daily.s === daily.t ? "全問正解！この調子でいきましょう。" : "間違えた単語は、数日のうちにもう一度出てきます。" }),
-      h("div", { class: "row" }, h("button", { onclick: () => startSession("practice") }, "もう一度練習する")))];
+      h("div", { class: "row" }, h("button", { onclick: () => startSession("practice") }, "もう一度練習する"))), studyCard()];
     return [h("div", { class: "card" },
       h("div", { class: "row spread" }, h("span", { class: "label", text: "今日の " + (c.newCount + c.reviewCount) + "問" }), h("span", { class: "chip", text: "今の範囲 No." + c.start + "〜" + c.end })),
       h("p", { text: "日本語の意味を見て、英語のつづりを入力しよう。" }),
       h("div", { class: "mix" },
         h("div", null, h("b", { text: c.newCount }), h("span", { class: "muted", text: "今の範囲から" })),
         h("div", null, h("b", { text: c.reviewCount }), h("span", { class: "muted", text: "復習（前に間違えた単語）" }))),
-      h("button", { class: "primary big", onclick: () => startSession("daily") }, "スタート"))];
+      h("button", { class: "primary big", onclick: () => startSession("daily") }, "スタート")), studyCard()];
+  }
+
+  // ---------- 予習・復習の問題集（テスト中は開けない） ----------
+  function studyCard() {
+    return h("div", { class: "card" },
+      h("h2", { text: "問題集" }),
+      h("p", { class: "muted", text: "テストの前後に、ここで単語を練習できます。テストの最中は開けません。" }),
+      h("div", { class: "study" },
+        h("button", { onclick: () => openDrill("pre") }, h("b", { text: "予習問題集" }), h("span", { class: "muted", text: "これから出る単語" })),
+        h("button", { onclick: () => openDrill("rev") }, h("b", { text: "復習問題集" }), h("span", { class: "muted", text: "前に間違えた単語" }))));
+  }
+  function openDrill(kind) { if (S.session && !S.session.done) return; S.view = kind; S.showAll = false; render(); window.scrollTo(0, 0); }
+  function drillWords(kind) {
+    const c = cfg(), st = A.buildStats(results()), today = A.todayStr();
+    if (kind === "pre") {
+      const inRange = A.WORDS.filter(w => w.no >= c.start && w.no <= c.end);
+      const fresh = inRange.filter(w => !st.get(w.no));
+      const list = fresh.length ? fresh : inRange.filter(w => !A.mastered(st.get(w.no)));
+      return { note: fresh.length ? "今の範囲で、まだテストに出ていない単語です（出る順）。" : "今の範囲の単語は全部出ました。まだ覚えきれていない単語を並べています。",
+        items: list.slice(0, 30).map(w => ({ w })) };
+    }
+    const lastWrong = new Map();
+    for (const r of results().slice().sort((a, b) => String(a.f).localeCompare(String(b.f)))) for (const it of r.i || []) if (!it[1]) lastWrong.set(it[0], it[2] || "");
+    const list = A.WORDS.filter(w => { const s = st.get(w.no); return s && s.wrong > 0 && !A.mastered(s); })
+      .sort((a, b) => { const x = st.get(a.no), y = st.get(b.no); return (A.isDue(y, today) - A.isDue(x, today)) || (x.lastOk - y.lastOk) || (y.wrong - x.wrong) || (a.no - b.no); });
+    return { note: "前に間違えて、まだ覚えきれていない単語です。正解が続くと、ここから消えます。",
+      items: list.slice(0, 50).map(w => ({ w, yours: lastWrong.get(w.no), due: A.isDue(st.get(w.no), today) })) };
+  }
+  function viewDrill() {
+    const kind = S.view, d = drillWords(kind), c = cfg();
+    const back = h("button", { onclick: () => { S.view = null; render(); window.scrollTo(0, 0); } }, "← もどる");
+    return [
+      h("div", { class: "row spread" }, back, h("span", { class: "chip", text: "今の範囲 No." + c.start + "〜" + c.end })),
+      h("div", { class: "card" },
+        h("div", { class: "row spread" }, h("h2", { text: kind === "pre" ? "予習問題集" : "復習問題集" }), h("span", { class: "muted", text: d.items.length + "語" })),
+        h("p", { class: "muted", text: d.note }),
+        d.items.length ? h("p", { text: "日本語を見て、英語のつづりを考えてから「答え」を押そう。紙に書いてみるのもおすすめ。" }) : null,
+        d.items.length ? h("div", { class: "row" }, h("button", { onclick: () => { S.showAll = !S.showAll; render(); } }, S.showAll ? "答えを全部かくす" : "答えを全部見る")) : null,
+        d.items.length ? h("ol", { class: "drill" }, d.items.map(x => h("li", null,
+          h("div", { class: "row spread" }, h("span", { class: "ja", text: x.w.ja }), h("span", { class: "no", text: "No." + x.w.no })),
+          h("div", { class: "hint", text: A.hintText(x.w.en, c.hint === "none" ? "first-len" : c.hint) || "" }),
+          h("details", { open: S.showAll },
+            h("summary", null, "答え"),
+            h("div", { class: "en", text: x.w.en }),
+            x.yours !== undefined ? h("div", { class: "muted" }, "前の答え：", x.yours ? h("span", { class: "yours", text: x.yours }) : "（未回答）") : null)))) :
+          h("p", { class: "status ok", text: kind === "pre" ? "予習する単語はありません。" : "復習する単語はありません。この調子！" }))
+    ];
   }
 
   function startSession(kind) {
+    S.view = null;
     // 範囲は管理者が決める（自動では広げない）。管理者が広げた直後の最初のテストでお知らせを出す
     let expanded = null;
     if (kind === "daily" && S.store.seenEnd && cfg().end > S.store.seenEnd) expanded = { from: S.store.seenEnd, to: cfg().end };
