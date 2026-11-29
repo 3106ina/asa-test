@@ -14,7 +14,7 @@
 <title>朝の英単語テスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <div class="wrap">
@@ -26,7 +26,7 @@
 </div>
 <script>
 // 新しい版が出ていたら読み込み直す（端末に古いページが残っていても、すぐ新しくなるように）
-window.APP_VER = "15";
+window.APP_VER = "16";
 window.checkUpdate = function (busy) {
   if (busy && busy()) return;
   fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -143,7 +143,9 @@ window.checkUpdate = function (busy) {
             h("div", { class: "score" }, h("b", { text: best.s }), h("span", { text: "/ " + best.t })),
             h("span", { class: best.s === best.t ? "status ok" : "muted", text: best.s === best.t ? "全問正解！" : "" })) :
           h("p", { class: "mix1" }, "日本語を見て英語を入力。No." + c.start + "〜" + c.end + " から ", h("b", { text: c.newCount }), " 問＋復習 ", h("b", { text: c.reviewCount }), " 問"),
-        left ? h("button", { class: "primary big", onclick: () => startSession("daily") }, done.length ? "もう一度チャレンジ" : "スタート") :
+        left ? h("div", { class: "startrow" },
+            h("button", { class: "primary big", onclick: () => startSession("daily") }, done.length ? "もう一度チャレンジ" : "チャレンジ スタート"),
+            h("button", { class: "prepbtn", onclick: () => startSession("prep") }, h("b", { text: "先に練習" }), h("span", { class: "muted", text: "記録されない" }))) :
           h("button", { onclick: () => startSession("practice") }, "練習する（途中でやめられます）"),
         moneyRow()),
       h("div", { class: "side" }, readyCard(), studyCard()))];
@@ -255,17 +257,23 @@ window.checkUpdate = function (busy) {
     const g = S.game, back = h("button", { onclick: () => { stopGame(); S.game = null; S.view = null; render(); window.scrollTo(0, 0); } }, "← もどる");
     if (!g) {
       const best = bestScores();
-      const pick = src => { const n = gamePool(src).length; return h("button", { onclick: () => startGame(src), disabled: !n },
-        h("b", { text: GSRC[src] }), h("span", { class: "muted", text: n ? n + "語" + (best[src] ? "・ベスト " + best[src] + "点" : "") : "単語がありません" })); };
-      return [h("div", { class: "row spread" }, back, h("span", { class: "chip", text: "ためし中" })),
-        h("div", { class: "card" },
-          h("h2", { text: "タイピングゲーム" }),
-          h("p", { text: GAME_SEC + "秒で何語打てるかな？ 日本語を見て英語を打とう。" }),
-          h("ul", { class: "rules" },
-            h("li", { text: "続けて正解でコンボ、3秒以内ならスピードボーナス。" }),
-            h("li", { text: "わからないときは「パス」。少しあとにもう一度出るよ。" }),
-            h("li", { class: "muted", text: "ゲームの結果は朝テストの記録には入りません。" })),
-          h("div", { class: "study3" }, pick("pre"), pick("rev"), pick("mix")))];
+      const SUB = { pre: "これから出る単語", rev: "前に間違えた単語", mix: "予習と苦手をまぜて" };
+      const pick = src => { const n = gamePool(src).length; return h("button", { class: "gpickbtn", onclick: () => startGame(src), disabled: !n },
+        h("span", { class: "gname" }, h("b", { text: GSRC[src] }), h("span", { class: "muted", text: SUB[src] })),
+        h("span", { class: "gmeta" }, h("span", { text: n ? n + "語" : "単語がありません" }), best[src] ? h("span", { class: "muted", text: "ベスト " + best[src] + "点" }) : null),
+        h("span", { class: "go", text: "▶" })); };
+      // ホームと同じく、画面のまん中に。横向きでは「説明」と「単語えらび」を左右に並べる
+      return [h("div", { class: "gmenu" },
+        h("div", { class: "row spread" }, back, h("span", { class: "chip", text: "ためし中" })),
+        h("div", { class: "card gmenu-card" },
+          h("div", { class: "ginfo" },
+            h("h2", { text: "タイピングゲーム" }),
+            h("p", { text: GAME_SEC + "秒で何語打てるかな？ 日本語を見て英語を打とう。" }),
+            h("ul", { class: "rules" },
+              h("li", { text: "続けて正解でコンボ、3秒以内ならスピードボーナス。" }),
+              h("li", { text: "わからないときは「パス」。少しあとにもう一度出るよ。" }),
+              h("li", { class: "muted", text: "ゲームの結果は朝テストの記録には入りません。" }))),
+          h("div", { class: "gpick" }, h("span", { class: "label", text: "どの単語で遊ぶ？" }), pick("pre"), pick("rev"), pick("mix"))))];
     }
     if (g.running) {
       // キーボードが出ても全部見えるよう、操作ボタンは上の1行にまとめる
@@ -435,10 +443,18 @@ window.checkUpdate = function (busy) {
   function startSession(kind) {
     stopGame(); S.game = null; S.view = null;
     if (kind === "daily" && triesLeft() === 0) kind = "practice";
+    if (kind === "prep") {
+      const pool = gamePool("mix"), rev = new Set(drillWords("rev").items.map(x => x.w.no));
+      const items = A.shuffle(pool, Math.random).slice(0, cfg().newCount + cfg().reviewCount).map(w => ({ no: w.no, en: w.en, ja: w.ja, type: rev.has(w.no) ? "review" : "range" }));
+      if (!items.length) return;
+      S.session = { kind, items, idx: 0, answers: items.map(() => ""), done: false };
+      render(); window.scrollTo(0, 0); return;
+    }
     // 範囲は管理者が決める（自動では広げない）。管理者が広げた直後の最初のテストでお知らせを出す
     let expanded = null;
     if (kind === "daily" && S.store.seenEnd && cfg().end > S.store.seenEnd) expanded = { from: S.store.seenEnd, to: cfg().end };
-    S.store.seenEnd = cfg().end; S.store.cfgDirty = false; persist();
+    if (kind === "daily") S.store.seenEnd = cfg().end;
+    S.store.cfgDirty = false; persist();
     const today = A.todayStr();
     const n = results().filter(r => r.d === today).length;
     const items = A.pickQuestions(cfg(), results(), today + ":" + kind + ":" + n);
@@ -455,8 +471,8 @@ window.checkUpdate = function (busy) {
     const hint = A.hintText(it.en, c.hint);
     const last = s.idx === s.items.length - 1;
     return [
-      h("div", { class: "row spread" }, h("span", { class: "label", text: (s.kind === "practice" ? "練習　" : challengeTitle() + "　") + "第 " + (s.idx + 1) + " 問 / " + s.items.length }),
-        s.kind === "practice" ? h("button", { class: "small danger", onclick: quitPractice }, "練習をやめる") : h("span", { class: "no", text: "No." + it.no })),
+      h("div", { class: "row spread" }, h("span", { class: "label", text: (s.kind !== "daily" ? "練習　" : challengeTitle() + "　") + "第 " + (s.idx + 1) + " 問 / " + s.items.length }),
+        s.kind !== "daily" ? h("button", { class: "small danger", onclick: quitPractice }, "練習をやめる") : h("span", { class: "no", text: "No." + it.no })),
       h("div", { class: "progress", "aria-hidden": "true" }, s.items.map((_, i) => h("span", { class: i < s.idx ? "done" : i === s.idx ? "now" : "" }))),
       s.expanded && s.idx === 0 ? h("span", { class: "chip", text: "範囲が広がりました！ No." + c.start + "〜" + s.expanded.to }) : null,
       h("div", { class: "card q" },
@@ -472,7 +488,7 @@ window.checkUpdate = function (busy) {
     ];
   }
   function quitPractice() {
-    if (!S.session || S.session.kind !== "practice") return;
+    if (!S.session || S.session.kind === "daily") return;
     if (!window.confirm("練習をやめますか？（この練習は記録されません）")) return;
     S.session = null; render(); window.scrollTo(0, 0);
   }
@@ -487,6 +503,10 @@ window.checkUpdate = function (busy) {
     const s = S.session, today = A.todayStr();
     s.graded = s.items.map((it, i) => ({ no: it.no, en: it.en, ja: it.ja, type: it.type, answer: s.answers[i].trim(), ok: A.isCorrect(it.en, s.answers[i]) }));
     s.score = s.graded.filter(g => g.ok).length;
+    if (s.kind === "prep") {
+      for (const g of s.graded) recPractice(g.no, g.ok);
+      s.done = true; render(); window.scrollTo(0, 0); return;
+    }
     const kind = s.kind === "daily" && triesLeft() > 0 ? "daily" : "practice";
     s.recKind = kind;
     const extra = kind === "daily" ? { y: Number(cfg().prize) || 0, g: A.passLine(cfg(), s.graded.length) } : {};
@@ -511,11 +531,12 @@ window.checkUpdate = function (busy) {
     const msg = s.score === s.items.length ? "全問正解！" : s.score >= s.items.length * 0.8 ? "よくできました。" : "間違えた単語を見直しておこう。";
     return [
       h("div", { class: "card" },
-        h("div", { class: "row spread" }, h("span", { class: "label", text: s.kind === "practice" ? "練習の結果" : challengeTitle() + " の結果" }),
-          s.kind === "practice" ? null : h("span", { class: "chip", text: triesLeft() ? "のこり " + triesLeft() + " 回" : "今日はおしまい" })),
+        h("div", { class: "row spread" }, h("span", { class: "label", text: s.kind === "prep" ? "練習の結果（記録されません）" : s.kind === "practice" ? "練習の結果" : challengeTitle() + " の結果" }),
+          s.kind !== "daily" ? null : h("span", { class: "chip", text: triesLeft() ? "のこり " + triesLeft() + " 回" : "今日はおしまい" })),
         h("div", { class: "score" }, h("b", { text: s.score }), h("span", { text: "/ " + s.items.length })),
         h("p", { text: msg }),
-        moneyNote(s)),
+        moneyNote(s),
+        s.kind === "prep" && triesLeft() ? h("button", { class: "primary big", onclick: () => startSession("daily") }, "このままチャレンジする") : null),
       h("div", { class: "card" }, h("h2", { text: "答え合わせ" }),
         h("ul", { class: "items" }, s.graded.map(g => h("li", null,
           h("span", { class: "mark " + (g.ok ? "ok" : "ng"), "aria-label": g.ok ? "正解" : "不正解", text: g.ok ? "○" : "×" }),

@@ -262,3 +262,50 @@ body[data-screen=home] .foot { align-items: center; text-align: center; }
   .study3 button .muted { font-size: 12px; white-space: nowrap; }
 }
 .ver { font-size: 11px; color: var(--muted); opacity: .7; font-family: var(--font-en); }
+/* ---- チャレンジ前の練習ボタン ---- */
+.startrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: stretch; }
+.prepbtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 8px 16px; }
+.prepbtn b { font-size: 16px; white-space: nowrap; }
+.prepbtn .muted { font-size: 11px; white-space: nowrap; }
+/* ---- タイピングゲームの設定画面：まん中に、横向きは左右2列 ---- */
+body[data-screen=gamemenu] header.top { display: none; }
+body[data-screen=gamemenu] .wrap { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
+body[data-screen=gamemenu] main { flex: 1; justify-content: center; }
+body[data-screen=gamemenu] .foot { align-items: center; text-align: center; }
+.gmenu { display: flex; flex-direction: column; gap: 12px; }
+.gmenu-card { display: grid !important; gap: 16px; }
+.ginfo { display: flex; flex-direction: column; gap: 8px; }
+.gpick { display: flex; flex-direction: column; gap: 8px; }
+.gpickbtn { display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 16px; }
+.gpickbtn .gname { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.gpickbtn .gname b { font-size: 20px; }
+.gpickbtn .gname .muted, .gpickbtn .gmeta .muted { font-size: 12px; }
+.gpickbtn .gmeta { display: flex; flex-direction: column; align-items: flex-end; font-family: var(--font-en); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gpickbtn .go { color: var(--accent); font-size: 14px; }
+@media (orientation: landscape) and (min-width: 560px) {
+  body[data-screen=gamemenu] .wrap { max-width: 960px; }
+  .gmenu-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+}
+@media (min-height: 760px) and (min-width: 600px) {
+  .gmenu-card { padding: 24px 26px !important; gap: 22px; }
+  .ginfo h2 { font-size: 24px; }
+  .ginfo p, .ginfo ul.rules { font-size: 17px; }
+  .gpickbtn { padding: 18px 20px; }
+  .gpickbtn .gname b { font-size: 22px; }
+  .home .prepbtn b { font-size: 18px; }
+  .home .prepbtn .muted { font-size: 12px; }
+}
+@media (min-height: 760px) and (min-width: 600px) and (orientation: portrait) { body[data-screen=gamemenu] .wrap { max-width: 720px; } }
+@media (orientation: landscape) and (max-height: 600px) {
+  body[data-screen=gamemenu] .wrap { padding-block: 8px 6px; gap: 6px; }
+  .gmenu { gap: 8px; }
+  .gmenu-card { padding: 12px 14px !important; gap: 12px; }
+  .ginfo { gap: 4px; }
+  .ginfo h2 { font-size: 16px; }
+  .ginfo p, .ginfo ul.rules { font-size: 13px; }
+  .gpick { gap: 6px; }
+  .gpickbtn { padding: 6px 12px; }
+  .gpickbtn .gname b { font-size: 16px; }
+  .gpickbtn .gname .muted { display: none; }
+  .home .prepbtn { padding: 4px 12px; }
+}
