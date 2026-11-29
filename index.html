@@ -14,7 +14,7 @@
 <title>朝の英単語テスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div class="wrap">
@@ -25,14 +25,14 @@
   <footer class="foot" id="foot"></footer>
 </div>
 <script src="words.js?v=4"></script>
-<script src="core.js?v=5"></script>
+<script src="core.js?v=6"></script>
 <script>
 (function () {
   "use strict";
   const A = window.Asa, h = A.h;
   const KEY = "asa-eitango-v1:" + A.LIST_ID;   // この端末の記録
   const TOKEN_KEY = "asa-eitango-key";          // 記録用リポジトリの合鍵
-  const S = { view: null, showAll: false, session: null, store: null, storageOk: true, repo: null, sync: { state: "off", msg: "" } };
+  const S = { game: null, view: null, showAll: false, session: null, store: null, storageOk: true, repo: null, sync: { state: "off", msg: "" } };
 
   // ---------- 合鍵：設定用リンク（#k=...）から受け取る。ホーム画面のアイコンにも残るよう URL はそのままにする ----------
   (function readKey() {
@@ -84,7 +84,8 @@
       S.sync = { state: "err", msg: A.errorText(e) + (n ? "（まだ送っていない記録 " + n + "回分は、次に開いたときに送ります）" : "") };
     }
     syncing = false;
-    if (!S.session || S.session.done) render(); else renderFoot();
+    // ゲーム中は画面を作り直さない（入力やタイマーが途切れないように）
+    if ((!S.session || S.session.done) && !(S.game && S.game.running)) render(); else renderFoot();
   }
 
   // ---------- 画面 ----------
@@ -93,6 +94,7 @@
     let v;
     if (S.session && !S.session.done) v = viewQuestion();
     else if (S.session && S.session.done) v = viewResult();
+    else if (S.view === "game") v = viewGame();
     else if (S.view) v = viewDrill();
     else v = viewStart();
     if (!S.storageOk) v.unshift(h("div", { class: "card" }, h("p", { class: "status err", text: "この端末に記録を保存できません。プライベートブラウズをやめるか、ホーム画面のアイコンから開いてください。" })));
@@ -133,7 +135,8 @@
       h("p", { class: "muted", text: "テストの前後に、ここで単語を練習できます。テストの最中は開けません。" }),
       h("div", { class: "study" },
         h("button", { onclick: () => openDrill("pre") }, h("b", { text: "予習問題集" }), h("span", { class: "muted", text: "これから出る単語" })),
-        h("button", { onclick: () => openDrill("rev") }, h("b", { text: "復習問題集" }), h("span", { class: "muted", text: "前に間違えた単語" }))));
+        h("button", { onclick: () => openDrill("rev") }, h("b", { text: "復習問題集" }), h("span", { class: "muted", text: "前に間違えた単語" }))),
+      h("button", { class: "gamebtn", onclick: openGame }, h("b", { text: "タイピングゲーム" }), h("span", { class: "chip", text: "ためし中" }), h("span", { class: "muted", text: "60秒で何語打てるか挑戦" })));
   }
   function openDrill(kind) { if (S.session && !S.session.done) return; S.view = kind; S.showAll = false; render(); window.scrollTo(0, 0); }
   function drillWords(kind) {
@@ -173,8 +176,146 @@
     ];
   }
 
+  // ---------- タイピングゲーム（ためし中）。テスト中は開けない。成績の記録には入れない ----------
+  const GAME_SEC = 60, BEST_KEY = "asa-eitango-game-best:" + A.LIST_ID;
+  const GSRC = { pre: "予習", rev: "苦手", mix: "ミックス" };
+  function gamePool(src) {
+    const pre = drillWords("pre").items.map(x => x.w), rev = drillWords("rev").items.map(x => x.w);
+    let list = src === "pre" ? pre : src === "rev" ? rev : rev.concat(pre.filter(w => !rev.includes(w)));
+    if (!list.length && src === "mix") { const c = cfg(); list = A.WORDS.filter(w => w.no >= c.start && w.no <= c.end); }
+    return list;
+  }
+  function bestScores() { try { return JSON.parse(A.safeGet(BEST_KEY) || "{}") || {}; } catch (e) { return {}; } }
+  function openGame() { if (S.session && !S.session.done) return; stopGame(); S.view = "game"; S.game = null; render(); window.scrollTo(0, 0); }
+  function stopGame() { if (S.game && S.game.timer) clearInterval(S.game.timer); if (S.game) S.game.running = false; }
+
+  function viewGame() {
+    const g = S.game, back = h("button", { onclick: () => { stopGame(); S.game = null; S.view = null; render(); window.scrollTo(0, 0); } }, "← もどる");
+    if (!g) {
+      const best = bestScores();
+      const pick = src => { const n = gamePool(src).length; return h("button", { onclick: () => startGame(src), disabled: !n },
+        h("b", { text: GSRC[src] }), h("span", { class: "muted", text: n ? n + "語" + (best[src] ? "・ベスト " + best[src] + "点" : "") : "単語がありません" })); };
+      return [h("div", { class: "row spread" }, back, h("span", { class: "chip", text: "ためし中" })),
+        h("div", { class: "card" },
+          h("h2", { text: "タイピングゲーム" }),
+          h("p", { text: GAME_SEC + "秒で、何語打てるかな？ 日本語を見て英語を打とう。正しく打てたら自動で次に進むよ。" }),
+          h("ul", { class: "rules" },
+            h("li", { text: "続けて正解するとコンボ。コンボが続くほど点が増える。" }),
+            h("li", { text: "3秒以内に打てたらスピードボーナス。" }),
+            h("li", { text: "わからないときは「パス」。答えが出て、少しあとにもう一度出てくるよ。" }),
+            h("li", { class: "muted", text: "ゲームの結果は、朝テストの記録には入りません。" })),
+          h("div", { class: "study" }, pick("pre"), pick("rev")),
+          h("div", { class: "study" }, pick("mix")))];
+    }
+    if (g.running) {
+      return [h("div", { class: "row spread" },
+          h("span", { class: "gstat" }, "のこり ", h("b", { id: "g-time", text: g.left })), h("span", { class: "gstat" }, h("b", { id: "g-score", text: g.score }), " 点"),
+          h("span", { class: "gstat", id: "g-combo", text: g.combo > 1 ? g.combo + " コンボ" : "" })),
+        h("div", { class: "gbar" }, h("i", { id: "g-bar", style: "width:" + (g.left / GAME_SEC * 100) + "%" })),
+        h("div", { class: "card q game" },
+          h("div", { class: "row spread" }, h("span", { class: "tag", text: GSRC[g.src] }), h("span", { class: "no", id: "g-no", text: "No." + g.cur.no })),
+          h("div", { class: "meaning", id: "g-ja", text: g.cur.ja }),
+          h("div", { class: "gtyped", id: "g-typed" }),
+          h("div", { id: "g-flash", class: "gflash" }),
+          h("input", { id: "g-in", class: "answer", type: "text", autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false", lang: "en", "aria-label": "英語を打つ" })),
+        h("div", { class: "row spread" }, back, h("button", { onclick: passWord }, "パス"))];
+    }
+    const best = bestScores(), isBest = g.newBest;
+    const missed = [...g.missed.values()];
+    return [h("div", { class: "row spread" }, back, h("span", { class: "chip", text: "ためし中" })),
+      h("div", { class: "card" },
+        h("span", { class: "label", text: "タイピングゲーム（" + GSRC[g.src] + "）の結果" }),
+        h("div", { class: "score" }, h("b", { text: g.score }), h("span", { text: "点" })),
+        isBest ? h("p", { class: "status ok", text: "ベスト記録を更新！" }) : h("p", { class: "muted", text: "ベスト " + (best[g.src] || 0) + "点" }),
+        h("div", { class: "tiles" },
+          h("div", { class: "tile" }, h("span", { class: "label", text: "打てた単語" }), h("b", { text: g.correct }), h("span", { class: "muted", text: "語" })),
+          h("div", { class: "tile" }, h("span", { class: "label", text: "最高コンボ" }), h("b", { text: g.maxCombo })),
+          h("div", { class: "tile" }, h("span", { class: "label", text: "パス" }), h("b", { text: g.passes }), h("span", { class: "muted", text: "回" }))),
+        h("div", { class: "row" }, h("button", { class: "primary", onclick: () => startGame(g.src) }, "もう一回"), h("button", { onclick: () => { S.game = null; render(); } }, "ほかの単語で"))),
+      missed.length ? h("div", { class: "card" }, h("h2", { text: "パスした単語" }),
+        h("ul", { class: "items" }, missed.map(w => h("li", null, h("span", { class: "mark ng", text: "×" }),
+          h("div", null, h("div", { class: "row" }, h("span", { class: "en", text: w.en }), h("span", { class: "no", text: "No." + w.no })), h("div", { class: "muted", text: w.ja })))))) : null];
+  }
+
+  function startGame(src) {
+    stopGame();
+    const pool = gamePool(src); if (!pool.length) return;
+    const g = S.game = { src, pool, queue: A.shuffle(pool, Math.random),
+      score: 0, combo: 0, maxCombo: 0, correct: 0, passes: 0, missed: new Map(), left: GAME_SEC, running: true, end: Date.now() + GAME_SEC * 1000 };
+    nextWord(true);
+    g.timer = setInterval(() => {
+      g.left = Math.max(0, Math.ceil((g.end - Date.now()) / 1000));
+      const t = document.getElementById("g-time"), b = document.getElementById("g-bar");
+      if (t) t.textContent = g.left; if (b) b.style.width = (g.left / GAME_SEC * 100) + "%";
+      if (g.left <= 0) endGame();
+    }, 250);
+  }
+  function nextWord(first) {
+    const g = S.game;
+    if (!g.queue.length) g.queue = A.shuffle(g.pool, Math.random).filter(w => w !== g.cur || g.pool.length === 1);
+    g.cur = g.queue.shift(); g.shownAt = Date.now();
+    let inp = document.getElementById("g-in");
+    if (first || !inp) {
+      render();
+      inp = document.getElementById("g-in");
+      if (inp) { inp.addEventListener("input", onType); inp.addEventListener("keydown", e => { if (e.key === "Escape") passWord(); }); }
+    } else {
+      // iPad のキーボードが閉じないよう、入力欄は作り直さずに中身だけ入れ替える
+      const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+      set("g-ja", g.cur.ja); set("g-no", "No." + g.cur.no); set("g-score", g.score); set("g-combo", g.combo > 1 ? g.combo + " コンボ" : "");
+      inp.value = "";
+    }
+    if (inp) inp.focus();
+    showTyped("");
+  }
+  function showTyped(raw) {
+    const g = S.game, box = document.getElementById("g-typed"); if (!box) return;
+    const typed = A.norm(raw) === "" ? "" : String(raw).toLowerCase().replace(/[’‘`]/g, "'").replace(/^\s+/, "");
+    const alts = [...A.accepted(g.cur.en)];
+    const target = alts.find(a => a.startsWith(typed)) || alts[0];
+    const ok = alts.some(a => a.startsWith(typed));
+    const kids = [];
+    for (let i = 0; i < Math.max(target.length, typed.length); i++) {
+      if (i < typed.length) kids.push(h("span", { class: ok ? "c-ok" : (target.startsWith(typed.slice(0, i + 1)) ? "c-ok" : "c-ng"), text: typed[i] === " " ? " " : typed[i] }));
+      else if (target[i] === " ") kids.push(h("span", { class: "c-sp", text: " " }));
+      else kids.push(h("span", { class: "c-rest", text: i === 0 && cfg().hint !== "none" ? target[0] : "_" }));
+    }
+    box.replaceChildren(...kids);
+    box.classList.toggle("bad", !ok);
+  }
+  function onType(e) {
+    const g = S.game; if (!g || !g.running) return;
+    const v = e.target.value;
+    if (A.isCorrect(g.cur.en, v)) {
+      g.combo++; g.maxCombo = Math.max(g.maxCombo, g.combo); g.correct++;
+      const fast = Date.now() - g.shownAt <= 3000;
+      const pts = 10 + Math.min(g.combo - 1, 10) * 2 + (fast ? 5 : 0);
+      g.score += pts;
+      flash("+" + pts + (fast ? " はやい！" : "") + (g.combo > 1 ? " " + g.combo + "コンボ" : ""), "ok");
+      return nextWord();
+    }
+    showTyped(v);
+  }
+  function passWord() {
+    const g = S.game; if (!g || !g.running) return;
+    g.combo = 0; g.passes++; g.missed.set(g.cur.no, g.cur);
+    g.queue.splice(Math.min(3, g.queue.length), 0, g.cur);
+    flash("こたえ：" + g.cur.en, "ng");
+    nextWord();
+  }
+  function flash(text, t) {
+    setTimeout(() => { const f = document.getElementById("g-flash"); if (f) { f.textContent = text; f.className = "gflash " + t; } }, 0);
+  }
+  function endGame() {
+    const g = S.game; stopGame();
+    const best = bestScores();
+    g.newBest = g.score > 0 && g.score > (best[g.src] || 0);
+    if (g.newBest) { best[g.src] = g.score; A.safeSet(BEST_KEY, JSON.stringify(best)); }
+    render(); window.scrollTo(0, 0);
+  }
+
   function startSession(kind) {
-    S.view = null;
+    stopGame(); S.game = null; S.view = null;
     // 範囲は管理者が決める（自動では広げない）。管理者が広げた直後の最初のテストでお知らせを出す
     let expanded = null;
     if (kind === "daily" && S.store.seenEnd && cfg().end > S.store.seenEnd) expanded = { from: S.store.seenEnd, to: cfg().end };

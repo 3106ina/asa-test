@@ -126,3 +126,21 @@ ol.drill .hint { font-size: 18px; }
 ol.drill summary { cursor: pointer; color: var(--accent); font-weight: 500; width: fit-content; }
 ol.drill details .en { font-size: 22px; margin-top: 4px; }
 @media (max-width: 420px) { .study { grid-template-columns: 1fr; } }
+button.gamebtn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; text-align: left; padding: 14px 16px; border-color: var(--sun); }
+button.gamebtn b { font-size: 18px; }
+button.gamebtn .muted { flex-basis: 100%; }
+ul.rules { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+.gstat { font-size: 15px; color: var(--muted); }
+.gstat b { font-family: var(--font-en); font-size: 24px; color: var(--ink); font-variant-numeric: tabular-nums; }
+#g-combo { color: var(--sun); font-weight: 700; }
+.gbar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.gbar i { display: block; height: 100%; background: var(--accent); transition: width .25s linear; }
+.gtyped { font-family: var(--font-en); font-size: clamp(26px, 7vw, 36px); letter-spacing: .08em; min-height: 1.4em; overflow-wrap: anywhere; }
+.gtyped .c-ok { color: var(--ok); font-weight: 600; }
+.gtyped .c-ng { color: var(--ng); font-weight: 600; text-decoration: underline; }
+.gtyped .c-rest { color: var(--muted); }
+.gtyped.bad { animation: shake .2s; }
+@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.gflash { min-height: 1.3em; font-size: 15px; font-weight: 700; }
+.gflash.ok { color: var(--ok); }
+.gflash.ng { color: var(--ng); }

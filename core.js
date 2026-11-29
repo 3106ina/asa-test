@@ -211,7 +211,7 @@
   window.Asa = {
     LIST_ID, BASE_CFG, WORDS, byNo, DATA_REPO,
     pad, todayStr, jaDate, daysBetween, h,
-    norm, isCorrect, hintText,
+    norm, accepted, isCorrect, hintText, shuffle,
     buildStats, mastered, isDue, pickQuestions, expandCheck,
     makeRepo, errorText, safeGet, safeSet, safeDel
   };
