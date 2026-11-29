@@ -361,3 +361,13 @@ body[data-screen=test] .q { padding: 20px 22px; gap: 14px; }
 .kbbtn { white-space: nowrap; }
 @media (max-width: 520px) { .kbbtn { font-size: 12px; padding: 6px 8px; } }
 .gtop { flex-wrap: wrap; }
+/* ---- テスト・ゲーム中は見えている範囲に固定（キーボードの出し入れで画面がずれないように） ---- */
+html[data-screen=test], html[data-screen=game], html[data-screen=test] body, html[data-screen=game] body { overflow: hidden; overscroll-behavior: none; }
+body[data-screen=test] .wrap, body[data-screen=game] .wrap {
+  position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); min-height: 0;
+  margin: 0 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding-top: max(12px, env(safe-area-inset-top, 0px)); padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  body[data-screen=test] .wrap, body[data-screen=game] .wrap { padding-top: max(6px, env(safe-area-inset-top, 0px)); padding-bottom: 6px; }
+}
