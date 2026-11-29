@@ -14,7 +14,7 @@
 <title>朝の英単語テスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div class="wrap">
@@ -118,14 +118,14 @@
       h("span", { class: "label", text: "今日のテストは終わりました" }),
       h("div", { class: "score" }, h("b", { text: daily.s }), h("span", { text: "/ " + daily.t })),
       h("p", { class: "muted", text: daily.s === daily.t ? "全問正解！この調子でいきましょう。" : "間違えた単語は、数日のうちにもう一度出てきます。" }),
-      h("div", { class: "row" }, h("button", { onclick: () => startSession("practice") }, "もう一度練習する"))), studyCard()];
+      h("div", { class: "row" }, h("button", { onclick: () => startSession("practice") }, "もう一度練習する"))), readyCard(), studyCard()];
     return [h("div", { class: "card" },
       h("div", { class: "row spread" }, h("span", { class: "label", text: "今日の " + (c.newCount + c.reviewCount) + "問" }), h("span", { class: "chip", text: "今の範囲 No." + c.start + "〜" + c.end })),
       h("p", { text: "日本語の意味を見て、英語のつづりを入力しよう。" }),
       h("div", { class: "mix" },
         h("div", null, h("b", { text: c.newCount }), h("span", { class: "muted", text: "今の範囲から" })),
         h("div", null, h("b", { text: c.reviewCount }), h("span", { class: "muted", text: "復習（前に間違えた単語）" }))),
-      h("button", { class: "primary big", onclick: () => startSession("daily") }, "スタート")), studyCard()];
+      h("button", { class: "primary big", onclick: () => startSession("daily") }, "スタート")), readyCard(), studyCard()];
   }
 
   // ---------- 予習・復習の問題集（テスト中は開けない） ----------
@@ -200,6 +200,7 @@
           h("h2", { text: "タイピングゲーム" }),
           h("p", { text: GAME_SEC + "秒で、何語打てるかな？ 日本語を見て英語を打とう。正しく打てたら自動で次に進むよ。" }),
           h("ul", { class: "rules" },
+            h("li", { text: "5秒のカウントダウンのあとにスタート。" }),
             h("li", { text: "続けて正解するとコンボ。コンボが続くほど点が増える。" }),
             h("li", { text: "3秒以内に打てたらスピードボーナス。" }),
             h("li", { text: "わからないときは「パス」。答えが出て、少しあとにもう一度出てくるよ。" }),
@@ -213,8 +214,9 @@
           h("span", { class: "gstat", id: "g-combo", text: g.combo > 1 ? g.combo + " コンボ" : "" })),
         h("div", { class: "gbar" }, h("i", { id: "g-bar", style: "width:" + (g.left / GAME_SEC * 100) + "%" })),
         h("div", { class: "card q game" },
-          h("div", { class: "row spread" }, h("span", { class: "tag", text: GSRC[g.src] }), h("span", { class: "no", id: "g-no", text: "No." + g.cur.no })),
-          h("div", { class: "meaning", id: "g-ja", text: g.cur.ja }),
+          h("div", { class: "row spread" }, h("span", { class: "tag", text: GSRC[g.src] }), h("span", { class: "no", id: "g-no", text: g.counting ? "" : "No." + g.cur.no })),
+          g.counting ? h("p", { class: "muted", id: "g-ready", text: "キーボードに指をのせて…" }) : null,
+          h("div", { class: "meaning" + (g.counting ? " gcount" : ""), id: "g-ja", text: g.counting ? Math.max(1, Math.ceil((g.countEnd - Date.now()) / 1000)) : g.cur.ja }),
           h("div", { class: "gtyped", id: "g-typed" }),
           h("div", { id: "g-flash", class: "gflash" }),
           h("input", { id: "g-in", class: "answer", type: "text", autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false", lang: "en", "aria-label": "英語を打つ" })),
@@ -227,6 +229,7 @@
         h("span", { class: "label", text: "タイピングゲーム（" + GSRC[g.src] + "）の結果" }),
         h("div", { class: "score" }, h("b", { text: g.score }), h("span", { text: "点" })),
         isBest ? h("p", { class: "status ok", text: "ベスト記録を更新！" }) : h("p", { class: "muted", text: "ベスト " + (best[g.src] || 0) + "点" }),
+        g.after != null ? h("p", { class: g.after > g.before ? "status ok" : "muted", text: "テストへの準備完了指数 " + g.before + "% → " + g.after + "%" + (g.after > g.before ? "  アップ！" : "") }) : null,
         h("div", { class: "tiles" },
           h("div", { class: "tile" }, h("span", { class: "label", text: "打てた単語" }), h("b", { text: g.correct }), h("span", { class: "muted", text: "語" })),
           h("div", { class: "tile" }, h("span", { class: "label", text: "最高コンボ" }), h("b", { text: g.maxCombo })),
@@ -237,35 +240,46 @@
           h("div", null, h("div", { class: "row" }, h("span", { class: "en", text: w.en }), h("span", { class: "no", text: "No." + w.no })), h("div", { class: "muted", text: w.ja })))))) : null];
   }
 
+  const COUNT_SEC = 5;
   function startGame(src) {
     stopGame();
     const pool = gamePool(src); if (!pool.length) return;
-    const g = S.game = { src, pool, queue: A.shuffle(pool, Math.random),
-      score: 0, combo: 0, maxCombo: 0, correct: 0, passes: 0, missed: new Map(), left: GAME_SEC, running: true, end: Date.now() + GAME_SEC * 1000 };
-    nextWord(true);
-    g.timer = setInterval(() => {
-      g.left = Math.max(0, Math.ceil((g.end - Date.now()) / 1000));
-      const t = document.getElementById("g-time"), b = document.getElementById("g-bar");
-      if (t) t.textContent = g.left; if (b) b.style.width = (g.left / GAME_SEC * 100) + "%";
-      if (g.left <= 0) endGame();
-    }, 250);
+    const g = S.game = { src, pool, queue: A.shuffle(pool, Math.random), before: readiness().pct,
+      score: 0, combo: 0, maxCombo: 0, correct: 0, passes: 0, missed: new Map(), left: GAME_SEC, running: true,
+      counting: true, countEnd: Date.now() + COUNT_SEC * 1000 };
+    g.cur = g.queue.shift();
+    render();   // まずはカウントダウン画面（入力欄はここで一度だけ作る）
+    const inp = document.getElementById("g-in");
+    if (inp) { inp.addEventListener("input", onType); inp.addEventListener("keydown", e => { if (e.key === "Escape") passWord(); }); inp.focus(); }
+    g.timer = setInterval(tick, 200);
   }
-  function nextWord(first) {
+  function gset(id, t) { const el = document.getElementById(id); if (el) el.textContent = t; }
+  function tick() {
+    const g = S.game; if (!g || !g.running) return;
+    if (g.counting) {
+      const n = Math.ceil((g.countEnd - Date.now()) / 1000);
+      if (n > 0) { gset("g-ja", n); return; }
+      g.counting = false; g.end = Date.now() + GAME_SEC * 1000;
+      const ja = document.getElementById("g-ja"); if (ja) ja.classList.remove("gcount");
+      const rd = document.getElementById("g-ready"); if (rd) rd.remove();
+      showWord(); flash("スタート！", "ok"); return;
+    }
+    g.left = Math.max(0, Math.ceil((g.end - Date.now()) / 1000));
+    const b = document.getElementById("g-bar");
+    gset("g-time", g.left); if (b) b.style.width = (g.left / GAME_SEC * 100) + "%";
+    if (g.left <= 0) endGame();
+  }
+  function nextWord() {
     const g = S.game;
     if (!g.queue.length) g.queue = A.shuffle(g.pool, Math.random).filter(w => w !== g.cur || g.pool.length === 1);
-    g.cur = g.queue.shift(); g.shownAt = Date.now();
-    let inp = document.getElementById("g-in");
-    if (first || !inp) {
-      render();
-      inp = document.getElementById("g-in");
-      if (inp) { inp.addEventListener("input", onType); inp.addEventListener("keydown", e => { if (e.key === "Escape") passWord(); }); }
-    } else {
-      // iPad のキーボードが閉じないよう、入力欄は作り直さずに中身だけ入れ替える
-      const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
-      set("g-ja", g.cur.ja); set("g-no", "No." + g.cur.no); set("g-score", g.score); set("g-combo", g.combo > 1 ? g.combo + " コンボ" : "");
-      inp.value = "";
-    }
-    if (inp) inp.focus();
+    g.cur = g.queue.shift();
+    showWord();
+  }
+  // iPad のキーボードが閉じないよう、入力欄は作り直さずに中身だけ入れ替える
+  function showWord() {
+    const g = S.game; g.shownAt = Date.now();
+    gset("g-ja", g.cur.ja); gset("g-no", "No." + g.cur.no); gset("g-score", g.score); gset("g-combo", g.combo > 1 ? g.combo + " コンボ" : "");
+    const inp = document.getElementById("g-in"); if (inp) { inp.value = ""; inp.focus(); }
     showTyped("");
   }
   function showTyped(raw) {
@@ -285,8 +299,10 @@
   }
   function onType(e) {
     const g = S.game; if (!g || !g.running) return;
+    if (g.counting) { e.target.value = ""; return; }   // カウントダウン中は打っても進まない
     const v = e.target.value;
     if (A.isCorrect(g.cur.en, v)) {
+      recPractice(g.cur.no, true);
       g.combo++; g.maxCombo = Math.max(g.maxCombo, g.combo); g.correct++;
       const fast = Date.now() - g.shownAt <= 3000;
       const pts = 10 + Math.min(g.combo - 1, 10) * 2 + (fast ? 5 : 0);
@@ -297,7 +313,8 @@
     showTyped(v);
   }
   function passWord() {
-    const g = S.game; if (!g || !g.running) return;
+    const g = S.game; if (!g || !g.running || g.counting) return;
+    recPractice(g.cur.no, false);
     g.combo = 0; g.passes++; g.missed.set(g.cur.no, g.cur);
     g.queue.splice(Math.min(3, g.queue.length), 0, g.cur);
     flash("こたえ：" + g.cur.en, "ng");
@@ -311,7 +328,48 @@
     const best = bestScores();
     g.newBest = g.score > 0 && g.score > (best[g.src] || 0);
     if (g.newBest) { best[g.src] = g.score; A.safeSet(BEST_KEY, JSON.stringify(best)); }
+    g.after = readiness().pct;
     render(); window.scrollTo(0, 0);
+  }
+
+  // ---------- テストへの準備完了指数 ----------
+  // 次の朝テストに出る10語を、それぞれどのくらい書けそうかを見積もって平均する。
+  // テストの記録（続けて何回正解したか）と、ここ2日のタイピングゲームでの練習を合わせて計算する。
+  function recPractice(no, ok) {
+    const today = A.todayStr(), G = S.store.game || (S.store.game = {});
+    let p = G[no]; if (!p || A.daysBetween(p.d, today) > 1) p = { n: 0 };
+    if (ok) { p.n = p.x ? 1 : (p.n || 0) + 1; p.x = false; } else { p.n = 0; p.x = true; }
+    p.d = today; G[no] = p; persist();
+  }
+  function wordReady(s, p, today) {
+    const base = !s ? 0 : A.mastered(s) ? 1 : !s.lastOk ? 0.25 : s.streak >= 2 ? 0.8 : 0.55;
+    const pr = p && !p.x && p.n > 0 && A.daysBetween(p.d, today) <= 1 ? Math.min(0.9, 0.5 + 0.2 * p.n) : 0;
+    return 1 - (1 - base) * (1 - pr);
+  }
+  function nextTestWords() {
+    const today = A.todayStr(), done = results().some(r => r.d === today && r.k === "daily");
+    if (!done) return A.pickQuestions(cfg(), results(), today + ":daily:" + results().filter(r => r.d === today).length);
+    const t = new Date(); t.setDate(t.getDate() + 1);   // 今日の分が終わっていれば、明日の分の見込み
+    return A.pickQuestions(cfg(), results(), A.todayStr(t) + ":daily:0");
+  }
+  function readiness() {
+    const today = A.todayStr(), st = A.buildStats(results()), G = S.store.game || {};
+    const items = nextTestWords();
+    if (!items.length) return { pct: 0, n: 0 };
+    const sum = items.reduce((t, it) => t + wordReady(st.get(it.no), G[it.no], today), 0);
+    return { pct: Math.round(sum / items.length * 100), n: items.length };
+  }
+  function readyLevel(pct) {
+    return pct >= 90 ? { t: "準備OK！", c: "var(--ok)" } : pct >= 70 ? { t: "いい感じ", c: "var(--ok)" } : pct >= 40 ? { t: "もう少し", c: "var(--sun)" } : { t: "これから", c: "var(--ng)" };
+  }
+  function readyCard() {
+    const r = readiness(); if (!r.n) return null;
+    const done = results().some(x => x.d === A.todayStr() && x.k === "daily"), lv = readyLevel(r.pct);
+    return h("div", { class: "card ready" },
+      h("div", { class: "row spread" }, h("h2", { text: "テストへの準備完了指数" }), h("span", { class: "muted", text: done ? "明日のテスト" : "今日のテスト" })),
+      h("div", { class: "row" }, h("b", { class: "rnum", text: r.pct }), h("span", { class: "rpct", text: "%" }), h("span", { class: "chip", style: "background:" + lv.c + ";color:#fff", text: lv.t })),
+      h("div", { class: "gbar" }, h("i", { style: "width:" + r.pct + "%;background:" + lv.c })),
+      h("p", { class: "muted", text: r.pct >= 90 ? "次のテストに出る単語は、ほとんど書けそう！" : "予習・苦手のタイピングゲームで練習すると上がるよ。テストで続けて正解した単語も上がっていくよ。" }));
   }
 
   function startSession(kind) {
@@ -364,6 +422,8 @@
     s.score = s.graded.filter(g => g.ok).length;
     const kind = s.kind === "daily" && results().some(r => r.d === today && r.k === "daily") ? "practice" : s.kind;
     results().push({ d: today, k: kind, f: new Date().toISOString(), s: s.score, t: s.graded.length, i: s.graded.map(g => [g.no, g.ok ? 1 : 0, g.answer, g.type === "review" ? "r" : "n"]) });
+    // テストで出た単語は、テストの結果のほうを使う（ゲームの練習分はリセット）
+    if (S.store.game) for (const g of s.graded) delete S.store.game[g.no];
     s.saved = persist();
     s.done = true;
     render();
