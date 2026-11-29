@@ -7,7 +7,7 @@
   const DATA_REPO = "3106ina/asa-test-data";
   const API = "https://api.github.com/repos/" + DATA_REPO + "/contents/";
   const LIST_ID = window.LIST_ID || "default";
-  const BASE_CFG = Object.assign({ start: 1, end: 100, newCount: 7, reviewCount: 3, hint: "first-len", autoExpand: true, expandStep: 50, tries: 1, prize: 100 }, window.SETTINGS || {});
+  const BASE_CFG = Object.assign({ start: 1, end: 100, newCount: 7, reviewCount: 3, hint: "first-len", autoExpand: true, expandStep: 50, tries: 1, prize: 100, pass: 8 }, window.SETTINGS || {});
   delete BASE_CFG.version;
 
   const WORDS = (Array.isArray(window.WORDS) ? window.WORDS : [])
@@ -208,11 +208,37 @@
   function safeSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function safeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
+  // ---------- 100円チャレンジ：稼いだ金額 ----------
+  // 1日に何回チャレンジしても、もらえるのは1日1回（合格ライン以上の点を取った日）。月ごとに数え直す。
+  // 記録には、受けたときの金額（y）と合格ライン（g）を残す。古い記録は今の設定で数える。
+  function passLine(cfg, total) { const p = Number(cfg.pass); return Math.min(total, p > 0 ? p : total); }
+  function dayResults(results, cfg) {
+    const m = new Map();
+    for (const r of results) {
+      if (r.k !== "daily") continue;
+      const e = m.get(r.d) || { best: null, earned: 0, n: 0 };
+      e.n++;
+      if (!e.best || r.s / r.t > e.best.s / e.best.t) e.best = r;
+      const line = r.g != null ? r.g : passLine(cfg, r.t), y = r.y != null ? Number(r.y) : (Number(cfg.prize) || 0);
+      if (r.s >= line) e.earned = Math.max(e.earned, y);
+      m.set(r.d, e);
+    }
+    return m;
+  }
+  const ymOf = d => String(d).slice(0, 7);
+  function monthEarnings(results, cfg, ym) {
+    let total = 0, days = 0, took = 0;
+    for (const [d, e] of dayResults(results, cfg)) if (ymOf(d) === ym) { took++; if (e.earned) { total += e.earned; days++; } }
+    return { total, days, took };
+  }
+  const yen = n => Number(n || 0).toLocaleString("ja-JP") + "円";
+
   window.Asa = {
     LIST_ID, BASE_CFG, WORDS, byNo, DATA_REPO,
     pad, todayStr, jaDate, daysBetween, h,
     norm, accepted, isCorrect, hintText, shuffle,
     buildStats, mastered, isDue, pickQuestions, expandCheck,
-    makeRepo, errorText, safeGet, safeSet, safeDel
+    makeRepo, errorText, safeGet, safeSet, safeDel,
+    passLine, dayResults, monthEarnings, ymOf, yen
   };
 })();

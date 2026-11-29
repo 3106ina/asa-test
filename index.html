@@ -14,7 +14,7 @@
 <title>朝の英単語テスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div class="wrap">
@@ -25,7 +25,7 @@
   <footer class="foot" id="foot"></footer>
 </div>
 <script src="words.js?v=4"></script>
-<script src="core.js?v=7"></script>
+<script src="core.js?v=8"></script>
 <script>
 (function () {
   "use strict";
@@ -95,6 +95,7 @@
     if (S.session && !S.session.done) v = viewQuestion();
     else if (S.session && S.session.done) v = viewResult();
     else if (S.view === "game") v = viewGame();
+    else if (S.view === "month") v = viewMonth();
     else if (S.view) v = viewDrill();
     else v = viewStart();
     if (!S.storageOk) v.unshift(h("div", { class: "card" }, h("p", { class: "status err", text: "この端末に記録を保存できません。プライベートブラウズをやめるか、ホーム画面のアイコンから開いてください。" })));
@@ -127,8 +128,43 @@
             h("span", { class: best.s === best.t ? "status ok" : "muted", text: best.s === best.t ? "全問正解！" : "" })) :
           h("p", { class: "mix1" }, "日本語を見て英語を入力。No." + c.start + "〜" + c.end + " から ", h("b", { text: c.newCount }), " 問＋復習 ", h("b", { text: c.reviewCount }), " 問"),
         left ? h("button", { class: "primary big", onclick: () => startSession("daily") }, done.length ? "もう一度チャレンジ" : "スタート") :
-          h("button", { onclick: () => startSession("practice") }, "練習する（途中でやめられます）")),
+          h("button", { onclick: () => startSession("practice") }, "練習する（途中でやめられます）"),
+        moneyRow()),
       h("div", { class: "side" }, readyCard(), studyCard()))];
+  }
+  function moneyRow() {
+    const c = cfg(), prize = Number(c.prize) || 0, me = A.monthEarnings(results(), c, A.ymOf(A.todayStr()));
+    const m = Number(A.todayStr().slice(5, 7));
+    return h("div", { class: "row spread moneyrow" },
+      h("span", { class: "muted", text: A.passLine(c, c.newCount + c.reviewCount) + "点以上で" + (prize ? A.yen(prize) : "合格") }),
+      h("button", { class: "small", onclick: () => { S.view = "month"; S.monthOff = 0; render(); window.scrollTo(0, 0); } },
+        m + "月の記録　", h("b", { class: "yen", text: A.yen(me.total) })));
+  }
+  // ---------- 月の記録（1日始まりのカレンダー。稼いだ金額は月ごとに数え直す） ----------
+  function viewMonth() {
+    const off = S.monthOff || 0, now = new Date(), first = new Date(now.getFullYear(), now.getMonth() + off, 1);
+    const y = first.getFullYear(), m = first.getMonth() + 1, ym = y + "-" + A.pad(m, 2), last = new Date(y, m, 0).getDate();
+    const days = A.dayResults(results(), cfg()), me = A.monthEarnings(results(), cfg(), ym), today = A.todayStr();
+    const cells = ["日", "月", "火", "水", "木", "金", "土"].map(w => h("span", { class: "wd", text: w }));
+    for (let i = 0; i < first.getDay(); i++) cells.push(h("span", { class: "blank" }));
+    for (let d = 1; d <= last; d++) {
+      const ds = ym + "-" + A.pad(d, 2), e = days.get(ds);
+      cells.push(h("span", { class: "day" + (e ? (e.earned ? " earned" : " took") : "") + (ds === today ? " today" : "") + (ds > today ? " future" : "") },
+        h("i", { text: d }),
+        e ? h("small", { text: e.best.s + "/" + e.best.t }) : null,
+        e && e.earned ? h("em", { text: A.yen(e.earned) }) : null));
+    }
+    const back = h("button", { onclick: () => { S.view = null; render(); window.scrollTo(0, 0); } }, "← もどる");
+    return [
+      h("div", { class: "row spread" }, back,
+        h("div", { class: "row" }, h("button", { class: "small", onclick: () => { S.monthOff = off - 1; render(); } }, "← 前の月"),
+          h("button", { class: "small", disabled: off >= 0, onclick: () => { S.monthOff = off + 1; render(); } }, "次の月 →"))),
+      h("div", { class: "card" },
+        h("div", { class: "row spread" }, h("h2", { text: y + "年" + m + "月の記録（" + m + "月1日〜" + last + "日）" })),
+        h("div", { class: "row" }, h("span", { class: "muted", text: off === 0 ? "今月かせいだ金額" : "この月にかせいだ金額" }), h("b", { class: "bigyen", text: A.yen(me.total) })),
+        h("p", { class: "muted small", text: "合格 " + me.days + " 日 / チャレンジした日 " + me.took + " 日。毎月1日に0円から数え直します。" }),
+        h("div", { class: "cal" }, cells),
+        h("div", { class: "legend" }, h("span", { style: "--c:var(--ok)", text: "合格（金額）" }), h("span", { style: "--c:var(--sun)", text: "チャレンジした" }), h("span", { style: "--c:var(--line)", text: "まだ／お休み" })))];
   }
   // 1日のチャレンジ回数（管理者が設定。ふつうは1回）
   const triesMax = () => Math.max(1, Number(cfg().tries) || 1);
@@ -436,7 +472,9 @@
     s.graded = s.items.map((it, i) => ({ no: it.no, en: it.en, ja: it.ja, type: it.type, answer: s.answers[i].trim(), ok: A.isCorrect(it.en, s.answers[i]) }));
     s.score = s.graded.filter(g => g.ok).length;
     const kind = s.kind === "daily" && triesLeft() > 0 ? "daily" : "practice";
-    results().push({ d: today, k: kind, f: new Date().toISOString(), s: s.score, t: s.graded.length, i: s.graded.map(g => [g.no, g.ok ? 1 : 0, g.answer, g.type === "review" ? "r" : "n"]) });
+    s.recKind = kind;
+    const extra = kind === "daily" ? { y: Number(cfg().prize) || 0, g: A.passLine(cfg(), s.graded.length) } : {};
+    results().push({ d: today, k: kind, f: new Date().toISOString(), s: s.score, t: s.graded.length, ...extra, i: s.graded.map(g => [g.no, g.ok ? 1 : 0, g.answer, g.type === "review" ? "r" : "n"]) });
     // テストで出た単語は、テストの結果のほうを使う（ゲームの練習分はリセット）
     if (S.store.game) for (const g of s.graded) delete S.store.game[g.no];
     s.saved = persist();
@@ -445,6 +483,13 @@
     sync();
   }
 
+  function moneyNote(s) {
+    if (s.recKind !== "daily") return null;
+    const prize = Number(cfg().prize) || 0, line = A.passLine(cfg(), s.items.length);
+    const me = A.monthEarnings(results(), cfg(), A.ymOf(A.todayStr()));
+    if (s.score >= line) return h("p", { class: "money ok", text: (prize ? A.yen(prize) + "ゲット！" : "合格！") + (prize ? "　今月の合計 " + A.yen(me.total) : "") });
+    return h("p", { class: "money", text: "合格まで あと " + (line - s.score) + " 点" + (triesLeft() ? "。もう一度チャレンジできるよ！" : "。また明日がんばろう！") });
+  }
   function viewResult() {
     const s = S.session;
     const msg = s.score === s.items.length ? "全問正解！" : s.score >= s.items.length * 0.8 ? "よくできました。" : "間違えた単語を見直しておこう。";
@@ -453,7 +498,8 @@
         h("div", { class: "row spread" }, h("span", { class: "label", text: s.kind === "practice" ? "練習の結果" : challengeTitle() + " の結果" }),
           s.kind === "practice" ? null : h("span", { class: "chip", text: triesLeft() ? "のこり " + triesLeft() + " 回" : "今日はおしまい" })),
         h("div", { class: "score" }, h("b", { text: s.score }), h("span", { text: "/ " + s.items.length })),
-        h("p", { text: msg })),
+        h("p", { text: msg }),
+        moneyNote(s)),
       h("div", { class: "card" }, h("h2", { text: "答え合わせ" }),
         h("ul", { class: "items" }, s.graded.map(g => h("li", null,
           h("span", { class: "mark " + (g.ok ? "ok" : "ng"), "aria-label": g.ok ? "正解" : "不正解", text: g.ok ? "○" : "×" }),

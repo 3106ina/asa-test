@@ -9,7 +9,7 @@
 <title>朝テスト 管理</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div class="wrap">
@@ -28,13 +28,13 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="words.js?v=4"></script>
-<script src="core.js?v=7"></script>
+<script src="core.js?v=8"></script>
 <script>
 (function () {
   "use strict";
   const A = window.Asa, h = A.h;
   const TOKEN_KEY = "asa-eitango-admin-key";
-  const S = { rp: "30", rpPractice: false, token: null, repo: null, cfg: null, results: [], loaded: false, loading: false, error: null, view: "summary", msg: {} };
+  const S = { rp: "month", rpPractice: false, token: null, repo: null, cfg: null, results: [], loaded: false, loading: false, error: null, view: "summary", msg: {} };
   // 管理者用 QR コード（#k=合鍵）から開いたときは、その合鍵を使う。アドレス欄からは合鍵を消しておく
   (function readKey() {
     const m = /(?:^#|&)k=([^&]+)/.exec(location.hash || "");
@@ -113,7 +113,7 @@
     let mAll = 0; for (const w of A.WORDS) if (A.mastered(st.get(w.no))) mAll++;
     const todays = dailies.filter(r => r.d === today);
     const todayDone = todays.length ? todays.reduce((a, b) => (b.s / b.t > a.s / a.t ? b : a)) : null;
-    return { st, dailies, streak, avg, weak, inRange, cnt, todayDone, todayCount: todays.length, mAll };
+    return { st, dailies, streak, avg, weak, inRange, cnt, todayDone, todayCount: todays.length, mAll, money: A.monthEarnings(S.results, S.cfg, A.ymOf(today)), todayEarned: (A.dayResults(S.results, S.cfg).get(today) || {}).earned || 0 };
   }
   function viewSummary() {
     const c = S.cfg, x = computed(), tot = x.inRange.length || 1, ex = A.expandCheck(c, S.results);
@@ -124,8 +124,10 @@
       h("div", { class: "card" },
         h("div", { class: "row spread" }, h("span", { class: "label", text: A.jaDate(A.todayStr()) + " の" + (Number(c.prize) > 0 ? c.prize + "円" : "") + "チャレンジ" }),
           h("span", { class: "chip", text: x.todayCount + " / " + (c.tries || 1) + " 回" })),
-        x.todayDone ? h("div", { class: "score" }, h("b", { text: x.todayDone.s }), h("span", { text: "/ " + x.todayDone.t }), x.todayCount > 1 ? h("span", { class: "muted", text: "（" + x.todayCount + "回のうち最高）" }) : null) : h("p", { class: "status err", text: "まだ受けていません" })),
-      h("div", { class: "tiles" },
+        x.todayDone ? h("div", { class: "score" }, h("b", { text: x.todayDone.s }), h("span", { text: "/ " + x.todayDone.t }), x.todayCount > 1 ? h("span", { class: "muted", text: "（" + x.todayCount + "回のうち最高）" }) : null) : h("p", { class: "status err", text: "まだ受けていません" }),
+        x.todayDone ? h("p", { class: x.todayEarned ? "status ok" : "muted", text: x.todayEarned ? "合格：" + A.yen(x.todayEarned) + "ゲット" : "まだ合格ライン（" + A.passLine(c, x.todayDone.t) + "点）に届いていません" }) : null),
+      h("div", { class: "tiles t4" },
+        h("div", { class: "tile" }, h("span", { class: "label", text: Number(A.todayStr().slice(5, 7)) + "月に稼いだ金額" }), h("b", { text: A.yen(x.money.total) }), h("span", { class: "muted", text: "合格 " + x.money.days + "日（1日から数えて）" })),
         h("div", { class: "tile" }, h("span", { class: "label", text: "連続日数" }), h("b", { text: x.streak }), h("span", { class: "muted", text: "日" })),
         h("div", { class: "tile" }, h("span", { class: "label", text: "最近7回の平均" }), h("b", { text: x.avg }), h("span", { class: "muted", text: "/ 10点" })),
         h("div", { class: "tile" }, h("span", { class: "label", text: "覚えた単語" }), h("b", { text: x.mAll }), h("span", { class: "muted", text: "/ " + A.WORDS.length + "語" }))),
@@ -168,10 +170,16 @@
   }
 
   // ---------- レポート（各テストの正解数・苦手な単語） ----------
-  const RP = { "7": "直近1週間", "30": "直近1か月", "all": "全期間" };
+  const RP = { "7": "直近1週間", "month": "今月", "prev": "先月", "all": "全期間" };
+  function rpMonth() { const d = new Date(); d.setDate(1); if (S.rp === "prev") d.setMonth(d.getMonth() - 1); return A.todayStr(d).slice(0, 7); }
+  function inPeriod(r, today) {
+    if (S.rp === "all") return true;
+    if (S.rp === "month" || S.rp === "prev") return A.ymOf(r.d) === rpMonth();
+    return A.daysBetween(r.d, today) < Number(S.rp);
+  }
   function reportData() {
     const today = A.todayStr();
-    const tests = S.results.filter(r => (S.rpPractice || r.k === "daily") && (S.rp === "all" || A.daysBetween(r.d, today) < Number(S.rp)))
+    const tests = S.results.filter(r => (S.rpPractice || r.k === "daily") && inPeriod(r, today))
       .sort((a, b) => String(a.f).localeCompare(String(b.f)));
     const per = new Map();
     for (const r of tests) for (const it of r.i || []) {
@@ -183,17 +191,22 @@
     const weak = [...per.values()].filter(p => p.wrong > 0).map(p => Object.assign(p, { w: A.byNo.get(p.no) || { en: "?", ja: "" }, m: A.mastered(st.get(p.no)) }))
       .sort((a, b) => (b.wrong - a.wrong) || (b.wrong / b.asked - a.wrong / a.asked) || (a.no - b.no));
     const q = tests.reduce((t, r) => t + r.t, 0), ok = tests.reduce((t, r) => t + r.s, 0);
-    return { tests, weak, q, ok, perfect: tests.filter(r => r.s === r.t).length,
+    // 稼いだ金額（1日1回）。各日の最初の合格テストに金額をつける
+    const dr = A.dayResults(S.results, S.cfg), paid = new Set(), earnedAt = new Map();
+    let money = 0;
+    for (const r of tests) if (r.k === "daily" && !paid.has(r.d)) { const line = r.g != null ? r.g : A.passLine(S.cfg, r.t); if (r.s >= line) { paid.add(r.d); const e = (dr.get(r.d) || {}).earned || 0; earnedAt.set(r.f, e); money += e; } }
+    return { tests, weak, q, ok, money, earnedAt, passDays: paid.size, perfect: tests.filter(r => r.s === r.t).length,
       avg: tests.length ? (tests.reduce((t, r) => t + r.s / r.t * 10, 0) / tests.length).toFixed(1) : "—" };
   }
   const missed = r => (r.i || []).filter(it => !it[1]).map(it => (A.byNo.get(it[0]) || { en: "?" }).en);
   function viewReport() {
     const x = reportData();
-    const span = x.tests.length ? A.jaDate(x.tests[0].d) + " 〜 " + A.jaDate(x.tests[x.tests.length - 1].d) : "";
+    let span = x.tests.length ? A.jaDate(x.tests[0].d) + " 〜 " + A.jaDate(x.tests[x.tests.length - 1].d) : "";
+    if (S.rp === "month" || S.rp === "prev") { const [yy, mm] = rpMonth().split("-").map(Number); span = yy + "年" + mm + "月1日〜" + new Date(yy, mm, 0).getDate() + "日"; }
     const pick = k => h("button", { class: S.rp === k ? "primary" : "", onclick: () => { S.rp = k; render(); } }, RP[k]);
     return [
       h("div", { class: "card noprint" },
-        h("div", { class: "row" }, pick("7"), pick("30"), pick("all")),
+        h("div", { class: "row" }, pick("7"), pick("month"), pick("prev"), pick("all")),
         h("label", { class: "row muted" }, h("input", { type: "checkbox", checked: S.rpPractice, onchange: e => { S.rpPractice = e.target.checked; render(); } }), "練習（2回目以降）も含める"),
         h("div", { class: "row" },
           h("button", { onclick: () => window.print(), disabled: !x.tests.length }, "印刷・PDF にする"),
@@ -201,7 +214,8 @@
         S.msg.csv ? h("span", { class: "status " + S.msg.csv.t, text: S.msg.csv.m }) : null),
       h("div", { class: "card" },
         h("div", { class: "row spread" }, h("h2", { text: "朝テスト レポート（" + RP[S.rp] + "）" }), h("span", { class: "muted", text: span })),
-        x.tests.length ? h("div", { class: "tiles" },
+        x.tests.length ? h("div", { class: "tiles t4" },
+          h("div", { class: "tile" }, h("span", { class: "label", text: "稼いだ金額" }), h("b", { text: A.yen(x.money) }), h("span", { class: "muted", text: "合格 " + x.passDays + "日" })),
           h("div", { class: "tile" }, h("span", { class: "label", text: "受けた回数" }), h("b", { text: x.tests.length }), h("span", { class: "muted", text: "回" })),
           h("div", { class: "tile" }, h("span", { class: "label", text: "平均" }), h("b", { text: x.avg }), h("span", { class: "muted", text: "/ 10点" })),
           h("div", { class: "tile" }, h("span", { class: "label", text: "満点" }), h("b", { text: x.perfect }), h("span", { class: "muted", text: "回" }))) :
@@ -210,13 +224,14 @@
       x.tests.length ? h("div", { class: "card" },
         h("h2", { text: "各テストの正解数" }),
         h("div", { style: "overflow-x:auto" }, h("table", { class: "tbl rp" },
-          h("thead", null, h("tr", null, h("th", { text: "日付" }), h("th", { text: "正解" }), h("th", { class: "b", text: "" }), h("th", { text: "間違えた単語" }))),
+          h("thead", null, h("tr", null, h("th", { text: "日付" }), h("th", { text: "正解" }), h("th", { class: "b", text: "" }), h("th", { text: "かせぎ" }), h("th", { text: "間違えた単語" }))),
           h("tbody", null, x.tests.slice().reverse().map(r => {
             const miss = missed(r);
             return h("tr", null,
               h("td", { class: "d" }, A.jaDate(r.d), r.k === "practice" ? h("span", { class: "muted", text: "（練習）" }) : null),
               h("td", { class: "s", text: r.s + " / " + r.t }),
               h("td", { class: "b" }, h("span", { class: "mini" }, h("i", { style: "width:" + (r.s / r.t * 100) + "%" }))),
+              h("td", { class: "okc", text: x.earnedAt.has(r.f) ? A.yen(x.earnedAt.get(r.f)) : "" }),
               h("td", { class: "m", text: miss.length ? miss.join(", ") : "全問正解" }));
           }))))) : null,
       x.tests.length ? h("div", { class: "card" },
@@ -235,8 +250,9 @@
   }
   function saveCsv(x) {
     const q = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-    const lines = [["日付", "時刻", "種類", "正解数", "問題数", "間違えた単語"].map(q).join(",")];
-    for (const r of x.tests) lines.push([r.d, new Date(r.f).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }), r.k === "practice" ? "練習" : "朝テスト", r.s, r.t, missed(r).join(" / ")].map(q).join(","));
+    const lines = [["日付", "時刻", "種類", "正解数", "問題数", "かせいだ金額", "間違えた単語"].map(q).join(",")];
+    for (const r of x.tests) lines.push([r.d, new Date(r.f).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }), r.k === "practice" ? "練習" : "チャレンジ", r.s, r.t, x.earnedAt.has(r.f) ? x.earnedAt.get(r.f) : "", missed(r).join(" / ")].map(q).join(","));
+    lines.push(["合計", "", "", "", "", x.money, ""].map(q).join(","));
     lines.push("", ["No.", "単語", "意味", "間違えた回数", "出た回数", "最後の答え", "今の状態"].map(q).join(","));
     for (const p of x.weak) lines.push([p.no, p.w.en, p.w.ja, p.wrong, p.asked, p.last, p.m ? "覚えた" : "練習中"].map(q).join(","));
     const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" });
@@ -264,7 +280,8 @@
       h("p", { class: "muted", text: "単語は全 " + A.WORDS.length + " 語。No.1〜199 は身近な基本語、No.200〜983 は基礎（A1）、No.984〜 は発展（A2）です。" }),
       h("div", { class: "row" }, f("cfg-start", "はじめ No.", c.start), h("span", { text: "〜" }), f("cfg-end", "おわり No.", c.end)),
       h("div", { class: "row" }, f("cfg-step", "ボタンで広げる語数", step, { max: "200" })),
-      h("div", { class: "row" }, f("cfg-tries", "1日のチャレンジ回数", c.tries || 1, { max: "10" }), f("cfg-prize", "チャレンジの金額（円）", c.prize == null ? 100 : c.prize, { min: "0", max: "100000" })),
+      h("div", { class: "row" }, f("cfg-tries", "1日のチャレンジ回数", c.tries || 1, { max: "10" }), f("cfg-prize", "チャレンジの金額（円）", c.prize == null ? 100 : c.prize, { min: "0", max: "100000" }), f("cfg-pass", "合格ライン（点以上）", c.pass || 8, { max: "30" })),
+      h("p", { class: "muted", text: "合格ライン以上の点を取った日に、金額を1回分かせぎます（1日に何回チャレンジしても1日1回まで）。かせいだ金額は毎月1日に0円から数え直します。" }),
       h("div", { class: "row" }, f("cfg-new", "今の範囲から（問）", c.newCount, { max: "20" }), f("cfg-rev", "復習（問）", c.reviewCount, { max: "20" })),
       h("label", { class: "field", for: "cfg-hint" }, h("span", { class: "label", text: "ヒント" }),
         h("select", { id: "cfg-hint" },
@@ -299,7 +316,8 @@
     const v = id => parseInt(document.getElementById(id).value, 10);
     const c = S.cfg, maxNo = A.WORDS.length ? A.WORDS[A.WORDS.length - 1].no : 1;
     const step = Math.max(1, v("cfg-step") || 50);
-    const tries = v("cfg-tries"), prize = v("cfg-prize");
+    const tries = v("cfg-tries"), prize = v("cfg-prize"), pass = v("cfg-pass");
+    if (!(pass >= 1 && pass <= 30)) { S.msg.cfg = { t: "err", m: "合格ラインは 1〜30 点にしてください。" }; render(); return; }
     if (!(tries >= 1 && tries <= 10)) { S.msg.cfg = { t: "err", m: "チャレンジ回数は 1〜10 回にしてください。" }; render(); return; }
     if (!(prize >= 0)) { S.msg.cfg = { t: "err", m: "金額は 0 円以上にしてください（0 にすると金額なしの「チャレンジ」になります）。" }; render(); return; }
     const start = v("cfg-start"), nc = v("cfg-new"), rc = v("cfg-rev");
@@ -307,7 +325,7 @@
     if (!(start >= 1 && start <= maxNo)) { S.msg.cfg = { t: "err", m: "はじめの番号は 1〜" + maxNo + " にしてください。" }; render(); return; }
     if (!(end >= start)) { S.msg.cfg = { t: "err", m: "おわりの番号は、はじめの番号以上にしてください。" }; render(); return; }
     if (!(nc >= 0 && rc >= 0 && nc + rc >= 1 && nc + rc <= 30)) { S.msg.cfg = { t: "err", m: "問題数は合わせて1〜30問にしてください。" }; render(); return; }
-    const next = Object.assign({}, S.cfg, { start, end, tries, prize, newCount: nc, reviewCount: rc, hint: document.getElementById("cfg-hint").value,
+    const next = Object.assign({}, S.cfg, { start, end, tries, prize, pass, newCount: nc, reviewCount: rc, hint: document.getElementById("cfg-hint").value,
       autoExpand: false, expandStep: step, updatedAt: new Date().toISOString() });
     S.msg.cfg = { t: "muted", m: "保存しています…" }; render();
     try { await S.repo.saveConfig(next, "管理者が設定を変更（No." + start + "〜" + end + "）", c.updatedAt); S.cfg = next; S.msg.cfg = { t: "ok", m: "保存しました（No." + start + "〜" + end + "）" }; }
