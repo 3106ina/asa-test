@@ -228,3 +228,36 @@ body[data-screen=home] header.top { display: none; }
 .cal .day.today { outline: 2px solid var(--accent); outline-offset: -1px; }
 .cal .day.future { opacity: .45; }
 @media (orientation: landscape) and (max-height: 600px) { .home .moneyrow { padding-top: 4px; } .cal .day { min-height: 40px; } }
+/* ---- ホーム：画面の上下まん中に置き、広い画面では少し大きく ---- */
+body[data-screen=home] .wrap { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
+body[data-screen=home] main { flex: 1; justify-content: center; }
+body[data-screen=home] .foot { align-items: center; text-align: center; }
+@media (min-height: 760px) and (min-width: 600px) {
+  .home, .home .side { gap: 18px; }
+  .home .card { padding: 22px 24px; gap: 14px; }
+  .home .ctitle { font-size: 24px; }
+  .home h2 { font-size: 19px; }
+  .home .mix1 { font-size: 18px; }
+  .home button.big { padding: 20px 24px; font-size: 24px; }
+  .ready .rnum { font-size: 52px; }
+  .ready .rrow .gbar { height: 12px; border-radius: 6px; }
+  .study3 { gap: 12px; }
+  .study3 button { padding: 16px 16px; }
+  .study3 button b { font-size: 19px; }
+  .study3 button .muted { font-size: 13px; }
+  .moneyrow button.small { font-size: 16px; padding: 8px 14px; }
+}
+@media (min-height: 760px) and (min-width: 600px) and (orientation: portrait) {
+  body[data-screen=home] .wrap { max-width: 720px; }
+}
+/* 横向き2列：左右のカードの高さをそろえる */
+@media (orientation: landscape) and (min-width: 560px) {
+  .home { align-items: stretch; }
+  .home > .card { justify-content: center; }
+  .home .side { grid-template-rows: auto 1fr; }
+  .home .side > .card { justify-content: center; }
+}
+@media (min-height: 760px) and (min-width: 600px) and (orientation: landscape) {
+  .study3 button { padding: 16px 12px; }
+  .study3 button .muted { font-size: 12px; white-space: nowrap; }
+}
