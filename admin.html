@@ -9,7 +9,7 @@
 <title>朝テスト 管理</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <div class="wrap">
@@ -29,7 +29,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // 新しい版が出ていたら読み込み直す（端末に古いページが残っていても、すぐ新しくなるように）
-window.APP_VER = "24";
+window.APP_VER = "25";
 window.checkUpdate = function (busy) {
   if (busy && busy()) return;
   fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -156,6 +156,7 @@ window.checkUpdate = function (busy) {
           h("span", { style: "--c:var(--sun)", text: "練習中 " + x.cnt.l }),
           h("span", { style: "--c:var(--line)", text: "まだ出ていない " + x.cnt.f })),
         h("p", { class: "muted", text: "「覚えた」は、続けて3回正解した単語です（一度も間違えていなければ2回）。" }),
+        freshBlock(),
         h("p", { class: ex.ready ? "status ok" : ex.blocked ? "status err" : "muted", text: expandNote }),
         expandButton()),
       h("div", { class: "card" },
@@ -288,6 +289,7 @@ window.checkUpdate = function (busy) {
       h("div", { class: "card" },
         h("div", { class: "row spread" }, h("h2", { text: "今の範囲" }), h("span", { class: "chip", text: "No." + c.start + "〜" + c.end })),
         h("p", { class: ex.ready ? "status ok" : "muted", text: ex.ready ? "8割を覚えました。広げどきです。" : "範囲は自動では広がりません。進めたいときに、下のボタンで広げてください（今の範囲の覚え具合 " + Math.round(ex.ratio * 100) + "%）。" }),
+        freshBlock(),
         expandButton()),
       h("div", { class: "card" },
       h("h2", { text: "出題の設定" }),
@@ -305,6 +307,24 @@ window.checkUpdate = function (busy) {
           h("option", { value: "none", selected: c.hint === "none" }, "ヒントなし"))),
       h("div", { class: "row" }, h("button", { class: "primary", onclick: () => saveConfig() }, "保存する")),
       S.msg.cfg ? h("span", { class: "status " + S.msg.cfg.t, text: S.msg.cfg.m }) : null)];
+  }
+  // 今の範囲で、まだ一度も出ていない単語（概要・設定の両方に出す）
+  // 新しい単語は No. の小さい順に、チャレンジ1回につき「今の範囲から」の問題数ずつ出る
+  function freshBlock() {
+    const c = S.cfg, st = A.buildStats(S.results);
+    const inRange = A.WORDS.filter(w => w.no >= c.start && w.no <= c.end);
+    const fresh = inRange.filter(w => !st.get(w.no));
+    if (!inRange.length) return null;
+    if (!fresh.length) return h("div", { class: "fresh" }, h("p", { class: "status ok", text: "今の範囲（" + inRange.length + "語）は全部出題しました。" }));
+    const nc = Number(c.newCount) || 0;
+    const note = nc > 0 ? "チャレンジ1回で新しい単語が最大 " + nc + " 語ずつ出るので、あと約 " + Math.ceil(fresh.length / nc) + " 回で全部出ます。" :
+      "「今の範囲から」の問題数が 0 なので、新しい単語は出ません。";
+    return h("div", { class: "fresh" },
+      h("div", { class: "row spread" }, h("span", { class: "label", text: "まだ出ていない単語" }),
+        h("span", null, h("b", { text: fresh.length }), h("span", { class: "muted", text: " / " + inRange.length + " 語" }))),
+      h("p", { class: "muted", text: note }),
+      h("details", null, h("summary", null, "一覧を見る（次に出る順）"),
+        h("ul", { class: "freshlist" }, fresh.map(w => h("li", null, h("span", { class: "no", text: "No." + w.no }), " ", h("span", { class: "en", text: w.en }), " ", h("span", { class: "muted", text: w.ja }))))));
   }
   // 範囲を広げるボタン（概要・設定の両方に出す）
   function expandButton() {
